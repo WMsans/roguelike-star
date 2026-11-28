@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_classes=1 load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/data/ch_enemy_archetype.gd" id="1_arch"]
+
+[resource]
+script = ExtResource("1_arch")
+id = &"bottle_cook"
+display_name = "Bottle Cook"
+tier = &"weak"
+body_id = &"corsair"
+hp = 700
+drive_style = &""
+pool = Dictionary[StringName, int]({&"roller": 1, &"molotov": 2, &"flamethrower": 2, &"rocket_pod": 2, &"igniter": 1, &"shield_generator": 1, &"smoke_bomb": 1})

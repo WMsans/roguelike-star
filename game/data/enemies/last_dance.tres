@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_classes=1 load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/data/ch_enemy_archetype.gd" id="1_arch"]
+
+[resource]
+script = ExtResource("1_arch")
+id = &"last_dance"
+display_name = "Last Dance"
+tier = &"elite"
+body_id = &"corsair"
+hp = 700
+drive_style = &"brawler"
+pool = Dictionary[StringName, int]({&"roller": 1, &"minigun": 2, &"rocket_pod": 2, &"first_aid_kit": 1, &"generator": 1, &"surge_cannon": 2, &"power_siphon": 1, &"adrenaline_injector": 1, &"emergency_plating": 1, &"berserker_chip": 1, &"overflow_valve": 1, &"death_wish": 1, &"blood_cell": 1, &"fusion_core": 1})
