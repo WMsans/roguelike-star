@@ -6,7 +6,8 @@ class_name ChBalanceScenario extends RefCounted
 # fight ever runs on a half-understood scenario.
 
 const SCENARIO_KEYS := ["name", "player", "enemy", "seeds", "drive", "press", "expect"]
-const SIDE_KEYS := ["layout", "body_id", "parts", "hp", "plain_hull", "body_type", "body_seed"]
+const SIDE_KEYS := ["layout", "body_id", "parts", "hp", "plain_hull", "body_type", "body_seed",
+	"archetype", "fight", "label"]
 const PART_KEYS := ["slot", "part", "flipped"]
 const SUITE_KEYS := ["name", "scenarios"]
 
@@ -74,8 +75,13 @@ static func _scenario(data: Variant, base: ChCatalog, where: String, root: Strin
 		for j in enemies.size():
 			var m := ChBalanceMatchup.new()
 			m.name = "%s/%dx%d" % [name, i, j] if matrix else name
-			m.player = players[i]
-			m.enemy = enemies[j]
+			m.player = players[i].layout
+			m.player_label = players[i].label
+			m.enemy = enemies[j].layout
+			m.enemy_label = enemies[j].label
+			m.enemy_archetype = enemies[j].archetype
+			m.enemy_fight = enemies[j].fight
+			m.enemy_hp = enemies[j].hp
 			m.catalog = catalog
 			m.seeds = seeds
 			m.drive = drive
@@ -154,21 +160,66 @@ static func _expect(value: Variant, where: String, field: String, errors: Packed
 
 
 static func _sides(value: Variant, base: ChCatalog, where: String, field: String,
-		extra_bodies: Dictionary, errors: PackedStringArray) -> Array[ChChariotLayout]:
-	# A list makes a matrix; one object is one side.
-	var out: Array[ChChariotLayout] = []
+		extra_bodies: Dictionary, errors: PackedStringArray) -> Array[Dictionary]:
+	# A list makes a matrix; one object is one side. Each is {layout, label, archetype, fight, hp};
+	# the last three are only set on an archetype side, whose layout is null (it is built per seed).
+	var out: Array[Dictionary] = []
 	if value is Dictionary:
-		var one := _side(value, base, where, field, extra_bodies, errors)
-		if one != null:
-			out.append(one)
+		_add_side(out, value, base, where, field, field + "[0]", extra_bodies, errors)
 	elif value is Array and not value.is_empty():
 		for i in value.size():
-			var one := _side(value[i], base, where, "%s[%d]" % [field, i], extra_bodies, errors)
-			if one != null:
-				out.append(one)
+			var at := "%s[%d]" % [field, i]
+			_add_side(out, value[i], base, where, at, at, extra_bodies, errors)
 	else:
 		errors.append("%s: %s: required, a side object or a non-empty list of them" % [where, field])
 	return out
+
+
+static func _add_side(out: Array[Dictionary], value: Variant, base: ChCatalog, where: String, field: String,
+		default_label: String, extra_bodies: Dictionary, errors: PackedStringArray) -> void:
+	var before := errors.size()
+	var entry := {"layout": null, "label": default_label, "archetype": null, "fight": 0, "hp": 0}
+	if value is Dictionary and value.has("archetype"):
+		_archetype(entry, value, where, field, errors)
+	else:
+		entry.layout = _side(value, base, where, field, extra_bodies, errors)
+		if entry.layout == null:
+			return
+	if value.has("label"):
+		if not (value.label is String and value.label != ""):
+			errors.append("%s: %s.label: must be a non-empty string" % [where, field])
+		entry.label = value.label
+	if errors.size() == before:
+		out.append(entry)
+
+
+static func _archetype(entry: Dictionary, value: Dictionary, where: String, field: String,
+		errors: PackedStringArray) -> void:
+	# A generated enemy: the archetype and the fight whose rarity mix and HP it gets.
+	_unknown_keys(value, SIDE_KEYS, where, field, errors)
+	if not field.begins_with("enemy") and not field.contains(".enemy"):
+		errors.append("%s: %s.archetype: only the enemy side can be generated" % [where, field])
+	if value.has("layout") or value.has("body_id"):
+		errors.append("%s: %s: give exactly one of layout, body_id or archetype" % [where, field])
+	for key in ["parts", "plain_hull"]:
+		if value.has(key):
+			errors.append("%s: %s.%s: only with body_id" % [where, field, key])
+	var all := ChEnemyArchetype.load_all()
+	if not (value.archetype is String and all.has(StringName(value.archetype))):
+		errors.append("%s: %s.archetype: unknown archetype '%s'; known: %s" % [where, field, value.archetype, _known(all)])
+	else:
+		entry.archetype = all[StringName(value.archetype)]
+		entry.label = String(value.archetype)
+	var fight = value.get("fight")
+	if not (_is_int(fight) and fight >= 0 and fight <= ChRun.LAST_INDEX):
+		errors.append("%s: %s.fight: required, a fight index 0..%d" % [where, field, ChRun.LAST_INDEX])
+	else:
+		entry.fight = int(fight)
+	var hp = value.get("hp", 0)
+	if value.has("hp") and not (_is_int(hp) and hp >= 1):
+		errors.append("%s: %s.hp: must be an integer >= 1" % [where, field])
+	elif value.has("hp"):
+		entry.hp = int(hp)
 
 
 static func _side(value: Variant, base: ChCatalog, where: String, field: String,
@@ -186,7 +237,7 @@ static func _side(value: Variant, base: ChCatalog, where: String, field: String,
 		errors.append("%s: %s.hp: must be an integer >= 1" % [where, field])
 	var layout: ChChariotLayout = null
 	if value.has("layout") == value.has("body_id"):
-		errors.append("%s: %s: give exactly one of layout or body_id" % [where, field])
+		errors.append("%s: %s: give exactly one of layout, body_id or archetype" % [where, field])
 	elif value.has("layout"):
 		# A layout brings its own parts, so parts beside it would be silently dropped.
 		if value.has("parts"):

@@ -41,3 +41,28 @@ func test_result_line_is_one_parseable_line() -> void:
 	assert_eq(parsed.ok, true)
 	assert_eq(parsed.scenarios[0].name, "x")
 	_complete()
+
+
+func _row(player: String, enemy: String, wins: int, losses: int, aborted := 0) -> Dictionary:
+	return {"player": player, "enemy": enemy, "agg": {"wins": wins, "losses": losses, "draws": 0,
+		"aborted": aborted, "fights": wins + losses + aborted}}
+
+
+func test_rollup_weights_and_flags() -> void:
+	var roll := ChBalanceReport.rollup([_row("a", "never", 0, 3), _row("b", "never", 0, 1),
+		_row("a", "even", 3, 0, 2), _row("b", "even", 0, 3), _row("a", "always", 2, 0), _row("b", "always", 4, 0)])
+	assert_near(roll.by_enemy.even.win_rate, 0.5, 0.001, "aborted fights are left out")
+	assert_eq(roll.by_enemy.even.fights, 6, "6 real fights")
+	assert_near(roll.by_player.a.win_rate, 5.0 / 8.0, 0.001, "weighted by fights: 5 wins of 8")
+	assert_eq(roll.flagged, ["never", "always"], "the enemies that never or always lose")
+	_complete()
+
+
+# The CLI prints a roll-up whenever the rows hold more than one label on either side.
+func test_rollup_text() -> void:
+	var text := ChBalanceReport.rollup_text(ChBalanceReport.rollup([_row("a", "never", 0, 4), _row("a", "x", 2, 2)]))
+	for want in ["by enemy", "never", "by player", "flagged: never"]:
+		assert_true(text.contains(want), "%s in: %s" % [want, text])
+	assert_eq(ChBalanceReport.rollup_text(ChBalanceReport.rollup([_row("a", "x", 2, 2)])), "",
+		"one pairing needs no roll-up")
+	_complete()

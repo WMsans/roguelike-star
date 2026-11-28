@@ -1,8 +1,8 @@
 extends ChTest
 
 # Task 4b: the slice's catalog content - game/data/bodies/*.tres, game/data/parts/*.tres - plus
-# ChCatalog.load_default(), which scans the two def folders. Only the numbers a later task cannot re-derive from code are pinned here: the ones
-# the plan's placeholder table and Global Constraints fix.
+# ChCatalog.load_default(), which scans the two def folders. Only the numbers a later task cannot
+# re-derive from code are pinned here: the ones the plan's placeholder table and Global Constraints fix.
 
 
 const PART_IDS: Array[StringName] = [

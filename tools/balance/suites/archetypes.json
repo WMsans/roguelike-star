@@ -1,0 +1,854 @@
+{
+ "name": "archetypes",
+ "scenarios": [
+  {
+   "name": "archetypes",
+   "player": [
+    {
+     "label": "inferno",
+     "body_id": "corsair",
+     "parts": [
+      {
+       "slot": [
+        0
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        1
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        2
+       ],
+       "part": "eternal_flame"
+      },
+      {
+       "slot": [
+        3
+       ],
+       "part": "oil_sprayer"
+      },
+      {
+       "slot": [
+        4
+       ],
+       "part": "incinerator"
+      },
+      {
+       "slot": [
+        5
+       ],
+       "part": "igniter"
+      },
+      {
+       "slot": [
+        6
+       ],
+       "part": "flamethrower"
+      }
+     ]
+    },
+    {
+     "label": "deep_freeze",
+     "body_id": "corsair",
+     "parts": [
+      {
+       "slot": [
+        0
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        1
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        2
+       ],
+       "part": "permafrost"
+      },
+      {
+       "slot": [
+        3
+       ],
+       "part": "rainmaker"
+      },
+      {
+       "slot": [
+        4
+       ],
+       "part": "cryo_cannon"
+      },
+      {
+       "slot": [
+        5
+       ],
+       "part": "ice_scope"
+      },
+      {
+       "slot": [
+        6
+       ],
+       "part": "absolute_zero"
+      }
+     ]
+    },
+    {
+     "label": "shock_chain",
+     "body_id": "corsair",
+     "parts": [
+      {
+       "slot": [
+        0
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        1
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        2
+       ],
+       "part": "storm_core"
+      },
+      {
+       "slot": [
+        3
+       ],
+       "part": "capacitor"
+      },
+      {
+       "slot": [
+        4
+       ],
+       "part": "chain_lightning"
+      },
+      {
+       "slot": [
+        5
+       ],
+       "part": "wet_wire"
+      },
+      {
+       "slot": [
+        6
+       ],
+       "part": "tesla_coil"
+      }
+     ]
+    },
+    {
+     "label": "acid_eater",
+     "body_id": "corsair",
+     "parts": [
+      {
+       "slot": [
+        0
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        1
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        2
+       ],
+       "part": "universal_solvent"
+      },
+      {
+       "slot": [
+        3
+       ],
+       "part": "sinkhole_flask"
+      },
+      {
+       "slot": [
+        4
+       ],
+       "part": "acid_cannon"
+      },
+      {
+       "slot": [
+        5
+       ],
+       "part": "corroder"
+      },
+      {
+       "slot": [
+        6
+       ],
+       "part": "etching_ray"
+      }
+     ]
+    },
+    {
+     "label": "fortress",
+     "body_id": "corsair",
+     "parts": [
+      {
+       "slot": [
+        0
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        1
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        2
+       ],
+       "part": "citadel"
+      },
+      {
+       "slot": [
+        3
+       ],
+       "part": "shield_generator"
+      },
+      {
+       "slot": [
+        4
+       ],
+       "part": "compound_plating"
+      },
+      {
+       "slot": [
+        5
+       ],
+       "part": "rampart"
+      },
+      {
+       "slot": [
+        6
+       ],
+       "part": "spiked_shield"
+      }
+     ]
+    },
+    {
+     "label": "grinder",
+     "body_id": "corsair",
+     "parts": [
+      {
+       "slot": [
+        0
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        1
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        2
+       ],
+       "part": "gear_train"
+      },
+      {
+       "slot": [
+        3
+       ],
+       "part": "chainsaw"
+      },
+      {
+       "slot": [
+        4
+       ],
+       "part": "meshing_gearbox"
+      },
+      {
+       "slot": [
+        5
+       ],
+       "part": "sharpener"
+      },
+      {
+       "slot": [
+        6
+       ],
+       "part": "bloodsaw"
+      }
+     ]
+    },
+    {
+     "label": "sniper",
+     "body_id": "corsair",
+     "parts": [
+      {
+       "slot": [
+        0
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        1
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        2
+       ],
+       "part": "stabiliser"
+      },
+      {
+       "slot": [
+        3
+       ],
+       "part": "rangefinder"
+      },
+      {
+       "slot": [
+        4
+       ],
+       "part": "railgun"
+      },
+      {
+       "slot": [
+        5
+       ],
+       "part": "distance_lens"
+      },
+      {
+       "slot": [
+        6
+       ],
+       "part": "laser"
+      }
+     ]
+    },
+    {
+     "label": "demolition",
+     "body_id": "corsair",
+     "parts": [
+      {
+       "slot": [
+        0
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        1
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        2
+       ],
+       "part": "blast_amplifier"
+      },
+      {
+       "slot": [
+        3
+       ],
+       "part": "chain_detonator"
+      },
+      {
+       "slot": [
+        4
+       ],
+       "part": "tnt_launcher"
+      },
+      {
+       "slot": [
+        5
+       ],
+       "part": "detonator"
+      },
+      {
+       "slot": [
+        6
+       ],
+       "part": "demolition_charge"
+      }
+     ]
+    },
+    {
+     "label": "gale",
+     "body_id": "corsair",
+     "parts": [
+      {
+       "slot": [
+        0
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        1
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        2
+       ],
+       "part": "stormfront"
+      },
+      {
+       "slot": [
+        3
+       ],
+       "part": "turbine"
+      },
+      {
+       "slot": [
+        4
+       ],
+       "part": "acid_gas_vent"
+      },
+      {
+       "slot": [
+        5
+       ],
+       "part": "smoke_bomb"
+      },
+      {
+       "slot": [
+        6
+       ],
+       "part": "gust_cannon"
+      }
+     ]
+    },
+    {
+     "label": "overclock",
+     "body_id": "corsair",
+     "parts": [
+      {
+       "slot": [
+        0
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        1
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        2
+       ],
+       "part": "overdrive"
+      },
+      {
+       "slot": [
+        3
+       ],
+       "part": "turbo_booster"
+      },
+      {
+       "slot": [
+        4
+       ],
+       "part": "overclocker"
+      },
+      {
+       "slot": [
+        5
+       ],
+       "part": "pulse_gun"
+      },
+      {
+       "slot": [
+        6
+       ],
+       "part": "momentum_hammer"
+      }
+     ]
+    },
+    {
+     "label": "reactor",
+     "body_id": "corsair",
+     "parts": [
+      {
+       "slot": [
+        0
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        1
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        2
+       ],
+       "part": "generator"
+      },
+      {
+       "slot": [
+        3
+       ],
+       "part": "spare_cell"
+      },
+      {
+       "slot": [
+        4
+       ],
+       "part": "fusion_core"
+      },
+      {
+       "slot": [
+        5
+       ],
+       "part": "power_siphon"
+      },
+      {
+       "slot": [
+        6
+       ],
+       "part": "surge_cannon"
+      }
+     ]
+    },
+    {
+     "label": "merchant",
+     "body_id": "corsair",
+     "parts": [
+      {
+       "slot": [
+        0
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        1
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        2
+       ],
+       "part": "spare_cell"
+      },
+      {
+       "slot": [
+        3
+       ],
+       "part": "generator"
+      },
+      {
+       "slot": [
+        4
+       ],
+       "part": "targeting_computer"
+      },
+      {
+       "slot": [
+        5
+       ],
+       "part": "golden_gear"
+      },
+      {
+       "slot": [
+        6
+       ],
+       "part": "scrap_cannon"
+      }
+     ]
+    },
+    {
+     "label": "steam",
+     "body_id": "corsair",
+     "parts": [
+      {
+       "slot": [
+        0
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        1
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        2
+       ],
+       "part": "steam_engine"
+      },
+      {
+       "slot": [
+        3
+       ],
+       "part": "pressure_valve"
+      },
+      {
+       "slot": [
+        4
+       ],
+       "part": "boiler"
+      },
+      {
+       "slot": [
+        5
+       ],
+       "part": "water_cannon"
+      },
+      {
+       "slot": [
+        6
+       ],
+       "part": "thermal_shock_gun"
+      }
+     ]
+    },
+    {
+     "label": "rammer",
+     "body_id": "corsair",
+     "parts": [
+      {
+       "slot": [
+        0
+       ],
+       "part": "bigfoot"
+      },
+      {
+       "slot": [
+        1
+       ],
+       "part": "bigfoot"
+      },
+      {
+       "slot": [
+        2
+       ],
+       "part": "juggernaut"
+      },
+      {
+       "slot": [
+        3
+       ],
+       "part": "booster_rocket"
+      },
+      {
+       "slot": [
+        4
+       ],
+       "part": "wrecking_gear"
+      },
+      {
+       "slot": [
+        5
+       ],
+       "part": "chainsaw"
+      },
+      {
+       "slot": [
+        6
+       ],
+       "part": "ram_spike"
+      }
+     ]
+    },
+    {
+     "label": "last_stand",
+     "body_id": "corsair",
+     "parts": [
+      {
+       "slot": [
+        0
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        1
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        2
+       ],
+       "part": "emergency_plating"
+      },
+      {
+       "slot": [
+        3
+       ],
+       "part": "death_wish"
+      },
+      {
+       "slot": [
+        4
+       ],
+       "part": "berserker_chip"
+      },
+      {
+       "slot": [
+        5
+       ],
+       "part": "rocket_pod"
+      },
+      {
+       "slot": [
+        6
+       ],
+       "part": "cannon"
+      }
+     ]
+    },
+    {
+     "label": "thorns",
+     "body_id": "corsair",
+     "parts": [
+      {
+       "slot": [
+        0
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        1
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        2
+       ],
+       "part": "retribution"
+      },
+      {
+       "slot": [
+        3
+       ],
+       "part": "guardian_core"
+      },
+      {
+       "slot": [
+        4
+       ],
+       "part": "shock_plate"
+      },
+      {
+       "slot": [
+        5
+       ],
+       "part": "shield_generator"
+      },
+      {
+       "slot": [
+        6
+       ],
+       "part": "spiked_armour"
+      }
+     ]
+    }
+   ],
+   "enemy": [
+    {
+     "archetype": "oil_baron",
+     "fight": 4
+    },
+    {
+     "archetype": "frost_warden",
+     "fight": 4
+    },
+    {
+     "archetype": "storm_caller",
+     "fight": 4
+    },
+    {
+     "archetype": "acid_monk",
+     "fight": 4
+    },
+    {
+     "archetype": "bulwark",
+     "fight": 4
+    },
+    {
+     "archetype": "sawmill",
+     "fight": 4
+    },
+    {
+     "archetype": "longshot",
+     "fight": 4
+    },
+    {
+     "archetype": "sapper",
+     "fight": 4
+    },
+    {
+     "archetype": "gale_rider",
+     "fight": 4
+    },
+    {
+     "archetype": "battering_ram",
+     "fight": 4
+    },
+    {
+     "archetype": "thorn_queen",
+     "fight": 5
+    },
+    {
+     "archetype": "boiler_king",
+     "fight": 5
+    },
+    {
+     "archetype": "last_dance",
+     "fight": 5
+    },
+    {
+     "archetype": "piledriver",
+     "fight": 5
+    },
+    {
+     "archetype": "furnace_lord",
+     "fight": 9
+    },
+    {
+     "archetype": "tempest",
+     "fight": 9
+    }
+   ],
+   "seeds": {
+    "from": 1,
+    "count": 3
+   },
+   "expect": {
+    "aborted": [
+     0,
+     0
+    ]
+   }
+  }
+ ]
+}

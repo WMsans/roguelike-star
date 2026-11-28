@@ -52,6 +52,7 @@ A `SIDE` is one of:
 
 ```json
 {"layout": "res://tools/balance/layouts/dozer_cook.tres", "hp": 100000}
+{"archetype": "oil_baron", "fight": 4}
 {"body_id": "cutter", "hp": 800,
  "parts": [{"slot": [0], "part": "roller"},
            {"slot": [3], "part": "rocket_pod", "flipped": false},
@@ -66,6 +67,8 @@ A `SIDE` is one of:
 | `drive.player`, `drive.enemy` | no | `"ai"`, `"ai"` | `ai` (the enemy AI's approach-and-hold rule), `hold` (never drives), `charge` (always drives at the other chariot), `kite` / `brawl` (the AI's `kiter` / `brawler` drive style, whatever the body's own) |
 | `press.player`, `press.enemy` | no | `"ai"`, `"ai"` | when the side presses its button (a press fires a volley of ready parts): `ai` (the enemy AI's rule), `mash` (every tick, so each part fires the moment it is ready and affordable), `never` (parts sit ready and unfired) |
 | `expect` | no | `{}` | dotted metric path → inclusive `[min, max]`; see below |
+| side `archetype` | one of | | enemy only: an archetype id (`--list`), generated afresh for each seed. Needs `fight` (0–9), which sets the rarity mix and the HP (`ChRun.hp_scale`); `hp` overrides the HP |
+| side `label` | no | the archetype id, or `player[i]` / `enemy[j]` | what the roll-up groups by |
 | side `layout` | one of | | a `res://` `ChChariotLayout` (`--list` shows them) |
 | side `body_id` | one of | | a body id (`--list`), with `parts` |
 | side `parts` | with `body_id` | | `slot` is a slot path, `part` a part id, `flipped` defaults to `false` |
@@ -102,6 +105,10 @@ matchup, then **a final line** `RESULT {...}` with one JSON object:
 `ok` is false when an `expect` failed or a fight aborted. Trust the exit code and `RESULT`:
 Godot's own warnings and `ERROR: ... leaked` / `resources still in use` lines on stderr at exit
 are engine teardown noise, not failures.
+
+With more than one label on a side a roll-up follows the blocks: the player's win rate by enemy and by
+player build, over every fight that played, and `flagged`, the enemies the player beats at most 5% or
+at least 95% of the time. `--out` holds it under `rollup`.
 
 `--out` writes the full data:
 `{"aggregates": [AGG, ...], "fights": {name: [FIGHT, ...]}, "failures": [...]}`, where each
@@ -153,10 +160,12 @@ Per part:
 
 ## Suites
 
-- `smoke`: the starting kit (Cutter, a Roller on each wheel slot, a Chainsaw on `[2]`, `press.player:
-  ai`) against `dozer_cook.tres` at the run's fight-0 HP, seeds 1–10. It fails if any fight aborts or
-  the kit wins fewer than 6 or more than 8 of the 10 — the HP ramp's aim, and the one suite whose win
-  rate is judged (~5 s).
+- `smoke`: the starting kit (Cutter, a Roller on each wheel slot, a Chainsaw on `[2]`) against each
+  weak archetype at fight 0, seeds 1–10. It fails if any fight aborts or the kit wins fewer than 5 or
+  more than 9 of 10 (~1 minute).
+- `archetypes-weak`: the 3 weak archetypes against 4 common kits, seeds 1–10.
+- `archetypes`: the other 16 archetypes (normals at fight 4, elites at 5, bosses at 9) against one build
+  per target build (parts-list §2), seeds 1–3. 768 fights, about 30 minutes. Read the roll-up.
 - `standalone`: each damaging part alone at the Cutter's `[3]`, AI-driven, against a dummy Corsair
   (two wheels, 100000 HP, drive `hold`), seeds 1–5. Both sides use `plain_hull`: with the shaped
   hulls the Cutter climbed the dummy and spent 11–46 s of each fight flipped, which measured the

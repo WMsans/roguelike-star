@@ -2,8 +2,9 @@
  "name": "smoke",
  "scenarios": [
   {
-   "name": "smoke-cutter-chainsaw-vs-dozer-cook",
+   "name": "smoke-scrap_rat",
    "player": {
+    "label": "starting_kit",
     "body_id": "cutter",
     "parts": [
      {
@@ -27,7 +28,8 @@
     ]
    },
    "enemy": {
-    "layout": "res://tools/balance/layouts/dozer_cook.tres"
+    "archetype": "scrap_rat",
+    "fight": 0
    },
    "seeds": {
     "from": 1,
@@ -38,8 +40,104 @@
    },
    "expect": {
     "win_rate": [
-     0.6,
-     0.8
+     0.5,
+     0.9
+    ],
+    "aborted": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "name": "smoke-bottle_cook",
+   "player": {
+    "label": "starting_kit",
+    "body_id": "cutter",
+    "parts": [
+     {
+      "slot": [
+       0
+      ],
+      "part": "roller"
+     },
+     {
+      "slot": [
+       1
+      ],
+      "part": "roller"
+     },
+     {
+      "slot": [
+       2
+      ],
+      "part": "chainsaw"
+     }
+    ]
+   },
+   "enemy": {
+    "archetype": "bottle_cook",
+    "fight": 0
+   },
+   "seeds": {
+    "from": 1,
+    "count": 10
+   },
+   "press": {
+    "player": "ai"
+   },
+   "expect": {
+    "win_rate": [
+     0.5,
+     0.9
+    ],
+    "aborted": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "name": "smoke-puddle_jumper",
+   "player": {
+    "label": "starting_kit",
+    "body_id": "cutter",
+    "parts": [
+     {
+      "slot": [
+       0
+      ],
+      "part": "roller"
+     },
+     {
+      "slot": [
+       1
+      ],
+      "part": "roller"
+     },
+     {
+      "slot": [
+       2
+      ],
+      "part": "chainsaw"
+     }
+    ]
+   },
+   "enemy": {
+    "archetype": "puddle_jumper",
+    "fight": 0
+   },
+   "seeds": {
+    "from": 1,
+    "count": 10
+   },
+   "press": {
+    "player": "ai"
+   },
+   "expect": {
+    "win_rate": [
+     0.5,
+     0.9
     ],
     "aborted": [
      0,
