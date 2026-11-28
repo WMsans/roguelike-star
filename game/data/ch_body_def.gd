@@ -43,3 +43,13 @@ func copy() -> ChBodyDef:
 		if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
 			out.set(prop.name, get(prop.name))
 	return out
+
+
+func wheel_slots() -> Array[int]:
+	# The wheel mounts: the two lowest slots (+y is down), ties in slot order.
+	var order: Array[int] = []
+	for i in slots.size():
+		order.append(i)
+	order.sort_custom(func(a: int, b: int) -> bool:
+		return slots[a].y > slots[b].y or (slots[a].y == slots[b].y and a < b))
+	return order.slice(0, 2)

@@ -56,13 +56,7 @@ static func start(seed: int, catalog: ChCatalog) -> ChRun:
 	# shortcut: a catalog with no Cutter def leaves the run on an empty build; every caller here hands
 	# in the default catalog, which the catalog tests keep populated.
 	if body != null:
-		# The two lowest slots are the wheel mounts (ch_body_def.gd's header): +y is down, so the
-		# largest y is the lowest. Read off the def, so a re-tuned body moves the mounts with it.
-		var order: Array[int] = []
-		for i in body.slots.size():
-			order.append(i)
-		order.sort_custom(func(a: int, b: int) -> bool: return body.slots[a].y > body.slots[b].y)
-		var mounts: Array[int] = order.slice(0, 2)
+		var mounts := body.wheel_slots()
 		for mount in mounts:
 			run.layout.place([mount], &"roller")
 		for i in body.slots.size():
