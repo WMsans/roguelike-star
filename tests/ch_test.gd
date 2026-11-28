@@ -127,9 +127,9 @@ func _player_layout() -> ChChariotLayout:
 
 
 func _enemy_layout() -> ChChariotLayout:
-	# The fixed enemy of spec 5.9, as data: game/data/enemies/dozer_cook.tres. ChBattle mirrors it
+	# The fixed enemy of spec 5.9, as data: tools/balance/layouts/dozer_cook.tres. ChBattle mirrors it
 	# (mirrored() plus the builder's mirror_x) so its parts face the player.
-	var loaded: ChChariotLayout = ResourceLoader.load("res://game/data/enemies/dozer_cook.tres")
+	var loaded: ChChariotLayout = ResourceLoader.load("res://tools/balance/layouts/dozer_cook.tres")
 	assert_true(loaded != null, "the dozer_cook layout loads")
 	# A copy with the layout's own max_hp cleared: fight tests size the enemy through the catalog's
 	# body HP (_fight_catalog), and a layout max_hp would win over it. Mirroring twice is a deep copy
@@ -153,7 +153,7 @@ func _fight_catalog(enemy_hp: int, player_hp: int = 0) -> ChCatalog:
 	# to another hull keeps sizing the enemy. A player on that same body gets enemy_hp as well.
 	# shortcut: the override travels as a catalog because a def on disk is shared by every test in
 	# the run; mutating it would make a later test's enemy body fragile.
-	var cook_body: StringName = ResourceLoader.load("res://game/data/enemies/dozer_cook.tres").body_id
+	var cook_body: StringName = ResourceLoader.load("res://tools/balance/layouts/dozer_cook.tres").body_id
 	var loaded := ChCatalog.load_default()
 	var parts: Array[ChPartDef] = []
 	for def in loaded.parts.values():

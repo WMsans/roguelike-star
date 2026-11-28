@@ -1,8 +1,7 @@
 extends ChTest
 
-# Task 4b: the slice's catalog content - game/data/bodies/*.tres, game/data/parts/*.tres and
-# game/data/enemies/dozer_cook.tres - plus ChCatalog.load_default(), which scans the two def
-# folders. Only the numbers a later task cannot re-derive from code are pinned here: the ones
+# Task 4b: the slice's catalog content - game/data/bodies/*.tres, game/data/parts/*.tres - plus
+# ChCatalog.load_default(), which scans the two def folders. Only the numbers a later task cannot re-derive from code are pinned here: the ones
 # the plan's placeholder table and Global Constraints fix.
 
 
@@ -178,73 +177,6 @@ func test_body_rarities() -> void:
 	_complete()
 
 
-# place() records an id without looking one up, and accepts a slot index no def owns, so a
-# mistyped path in the enemy .tres mounts silently. Walking all_paths() catches it: an index
-# outside the def's range answers ZERO at anchor_of, and a part whose def is missing answers
-# null here. No slot of any slice body sits at (0,0), so ZERO means unresolved for a path.
-# all_paths() hands back untyped arrays; get_node and anchor_of take Array[int].
-func _typed_path(path) -> Array[int]:
-	var steps: Array[int] = []
-	for index in path:
-		steps.append(index)
-	return steps
-
-
-func test_enemy_layout_valid() -> void:
-	var catalog := ChCatalog.load_default()
-	var layout: ChChariotLayout = load("res://game/data/enemies/dozer_cook.tres")
-	assert_true(layout != null, "the enemy layout loads")
-	assert_eq(layout.body_id, &"corsair", "the enemy sits on the Corsair (a Barge)")
-	# anchor_of reads the body def, so an id the catalog cannot place is a broken build.
-	var body_def: ChBodyDef = catalog.body(layout.body_id)
-	assert_true(body_def != null, "and the catalog can place that body")
-	# The assert above recorded why; stop before reading the def's slots so the run reports the
-	# failure instead of dying on a null access.
-	if body_def == null:
-		return
-	# ChBodyDef.slots are body-local cells with +y down, so the largest y is the lowest slot and
-	# the wheels have to sit there. Read off the def rather than a literal, so a re-tuned body
-	# still has to keep its wheels on whatever slots sit lowest.
-	# shortcut: -INF seeds the scan; a body with no slots leaves it, so every wheel anchor below
-	# fails and says why. No slice body has an empty slot table.
-	var lowest_slot_y: float = -INF
-	for slot in body_def.slots:
-		if slot.y > lowest_slot_y:
-			lowest_slot_y = slot.y
-	var paths := layout.all_paths()
-	assert_eq(paths.size(), 7, "2 wheels + 2 firebolts + 2 hearths + harpoon are mounted")
-	var wheels := 0
-	for path in paths:
-		var steps := _typed_path(path)
-		var node: ChSlotNode = layout.get_node(steps)
-		# A path all_paths gave has a node by construction; the check keeps a broken tree
-		# reporting a failure instead of aborting the body.
-		assert_true(node != null, "%s has a node" % [steps])
-		if node == null:
-			continue
-		assert_true(catalog.part(node.part_id) != null, "%s resolves to a def" % node.part_id)
-		var anchor := layout.anchor_of(steps, catalog)
-		# A path whose indices no def owns has no position: the anchor reads ZERO.
-		assert_true(anchor != Vector2.ZERO, "%s lands on a real slot" % [steps])
-		if node.part_id == &"roller":
-			wheels += 1
-			# The wheels sit low and exposed: their anchor y matches the body's lowest slots, so
-			# moving a wheel to a higher slot index fails here instead of only counting wheels.
-			assert_near(anchor.y, lowest_slot_y, 0.001,
-				"%s sits on one of the body's lowest slots" % steps)
-			# And that slot is on the hull's bottom edge (ch_body_def.gd's header: a wheel inside
-			# the edge leaves the hull on the sand).
-			assert_near(anchor.y, _bottom_at(body_def, anchor.x), 0.5,
-				"%s sits on the hull's bottom edge" % steps)
-		elif node.part_id == &"rocket_pod" or node.part_id == &"igniter" \
-				or node.part_id == &"shield_generator":
-			# ChBodyDef.slots say +x is forward, so these three sit on the front half of the hull;
-			# the two Molotovs stay behind them and get no assertion.
-			assert_true(anchor.x > 0.0, "%s mounts facing forward" % node.part_id)
-	assert_eq(wheels, 2, "the build has exactly 2 wheels, low and exposed")
-	_complete()
-
-
 func _bottom_at(body: ChBodyDef, x: float) -> float:
 	# The outline's largest y (+y is down) on the vertical line at x: the hull's bottom edge there.
 	# An empty outline is the size box. -INF when x misses the hull, so the caller's assert fails.
@@ -305,36 +237,6 @@ func test_slots_inside_outline() -> void:
 					body.outline[(e + 1) % body.outline.size()])
 				near = near or at.distance_to(closest) <= 1.0
 			assert_true(near, "%s slot %d %s is on the hull" % [body.id, i, at])
-	_complete()
-
-
-func test_cook_is_a_barge() -> void:
-	# Spec §2: the cook's kit is a brawler's, so it drives the Barge. Task 7 rebuilds it from list
-	# parts: two Molotovs on the rear top slots, a Rocket Pod, an Igniter and a Shield Generator in
-	# front (+x is forward; the battle mirrors the enemy so its front faces the player).
-	var catalog := ChCatalog.load_default()
-	var layout: ChChariotLayout = load("res://game/data/enemies/dozer_cook.tres")
-	assert_eq(layout.body_id, &"corsair", "the cook drives a Corsair")
-	# The HP is the run's fight-0 enemy HP (ChRun.FIRST_HP), re-tuned with the smoke suite; see
-	# tools/balance/README.md's tuning table.
-	assert_eq(layout.max_hp, ChRun.FIRST_HP, "the cook has the run's fight-0 HP")
-	var body: ChBodyDef = catalog.body(layout.body_id)
-	var wheels := _wheel_slots(body)
-	var tops: Array[int] = []
-	for i in body.slots.size():
-		if not wheels.has(i):
-			tops.append(i)
-	tops.sort_custom(func(a: int, b: int) -> bool: return body.slots[a].x > body.slots[b].x)
-	var front: Array[String] = []
-	for i in tops.slice(0, 2):
-		var node: ChSlotNode = layout.get_node(_typed_path([i]))
-		front.append(String(node.part_id) if node != null else "")
-	front.sort()
-	assert_eq(front, ["igniter", "shield_generator"],
-		"the Igniter and the Shield Generator on the front top slots")
-	for i in wheels:
-		var node: ChSlotNode = layout.get_node(_typed_path([i]))
-		assert_true(node != null and node.part_id == &"roller", "roller on slot %d" % i)
 	_complete()
 
 

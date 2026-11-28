@@ -27,7 +27,7 @@
     ]
    },
    "enemy": {
-    "layout": "res://game/data/enemies/dozer_cook.tres"
+    "layout": "res://tools/balance/layouts/dozer_cook.tres"
    },
    "seeds": {
     "from": 1,

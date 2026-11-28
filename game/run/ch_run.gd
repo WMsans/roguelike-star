@@ -4,19 +4,14 @@ class_name ChRun extends RefCounted
 # No nodes and no screens: the shop phase (Task 7), the fight rules (Task 8) and the main loop
 # (Task 13) all read this one object.
 
-# Enemy HP at fight 0, and the ramp's top at the last elite (the boss is LAST_HP x1.5). Tuned with
-# tools/balance/run.sh --suite smoke: the starting kit (Cutter, a Roller on each wheel slot, the
-# Chainsaw on [2], player press ai) against the cook at this HP over seeds 1-10. The cook's HP is
-# dozer_cook.tres's max_hp, so the two move together. Tried: 1500 0/10, 1200 0, 1100 0, 1000 1,
-# 900 2, 800 3, 700 7 (kept), 600 10, 500 10, 400 10, 300 10, 250 10, 200 10, 150 10, 100 10.
-# The smoke suite measures fight 0 only, so LAST_HP keeps the old ramp's top: the brief's aim is the
-# fight-0 win rate, and a built run's fight 8 is not something this suite can measure.
+# The enemy HP ramp: an archetype's own HP at fight 0 grows by LAST_HP / FIRST_HP up to the last elite,
+# before the tier's multiplier (hp_scale). Tuned with tools/balance; see its README.
 const FIRST_HP := 700
-const LAST_HP := 1500  # the ramp's top, reached at the last elite, before that fight's x1.25
+const LAST_HP := 1500  # the ramp's top
 const LAST_INDEX := 9  # a run is 10 fights, 0-based, and the last one is the boss
 const ELITE_INDEXES := [2, 5, 8]
+const WEAK_FIGHTS := 2  # the first fights, against the weak tier
 const MODIFIERS := [&"fire_halved", &"time_limit", &"chains_weak"]
-const ENEMY := "res://game/data/enemies/dozer_cook.tres"  # the run's one enemy build, as data
 const STAT_INVENTORY_CAPACITY := &"inventory_capacity"  # ChRun.run_stat's stats
 const STAT_REROLL_PRICE := &"reroll_price"  # the Trade-In Coupon (U67) drops it to 0 once a shop
 # The run's Bench Warmer (R30) id: owning one, mounted or carried, puts the inventory's passives in
@@ -35,6 +30,7 @@ var parts_sold := 0
 var rerolls_this_shop := 0
 var inventory: ChInventory = null
 var layout: ChChariotLayout = null
+var opponents: Array[StringName] = []  # the ten archetype ids, by fight index
 var modifiers: Dictionary = {}  # fight index -> a modifier StringName; elites and the boss only
 
 
@@ -66,7 +62,34 @@ static func start(seed: int, catalog: ChCatalog) -> ChRun:
 				break
 	for index in ELITE_INDEXES + [LAST_INDEX]:
 		run.modifiers[index] = MODIFIERS[run.rng.randi_range(0, MODIFIERS.size() - 1)]
+	run._draw_opponents()
 	return run
+
+
+func _draw_opponents() -> void:
+	# One archetype a fight, off the fight's tier and never the same one twice. Its own rng, so the
+	# draws move no shop roll or modifier of an existing seed.
+	var draw := RandomNumberGenerator.new()
+	draw.seed = hash([seed, &"opponents"])
+	var left := {}
+	var all := ChEnemyArchetype.load_all()
+	for id in all:
+		left.get_or_add(all[id].tier, []).append(id)
+	for index in LAST_INDEX + 1:
+		var deck: Array = left[tier(index)]
+		opponents.append(deck.pop_at(draw.randi_range(0, deck.size() - 1)))
+
+
+static func tier(index: int) -> StringName:
+	if index == LAST_INDEX:
+		return &"boss"
+	if ELITE_INDEXES.has(index):
+		return &"elite"
+	return &"weak" if index < WEAK_FIGHTS else &"normal"
+
+
+func archetype(index: int) -> ChEnemyArchetype:
+	return ResourceLoader.load("%s/%s.tres" % [ChEnemyArchetype.DIR, opponents[index]])
 
 
 func kind(index: int) -> StringName:
@@ -93,27 +116,28 @@ func reward(index: int) -> int:
 	return 5
 
 
-func enemy_hp(index: int) -> int:
-	# FIRST_HP at fight 0 up to LAST_HP at the last elite, then that fight's multiplier (elite x1.25,
-	# boss x1.5). The ramp stops at the last elite, so the boss is LAST_HP x1.5.
-	var ramp: int = ELITE_INDEXES[ELITE_INDEXES.size() - 1]
-	var at := lerpf(FIRST_HP, LAST_HP, mini(index, ramp) / float(ramp))
+static func hp_scale(index: int) -> float:
+	# What a fight multiplies an archetype's HP by: 1 at fight 0, growing to LAST_HP / FIRST_HP at the
+	# last elite, where the ramp stops; then the tier's own multiplier.
+	var top: int = ELITE_INDEXES[ELITE_INDEXES.size() - 1]
+	var scale := lerpf(1.0, LAST_HP / float(FIRST_HP), mini(index, top) / float(top))
 	if index == LAST_INDEX:
-		return roundi(at * 1.5)
-	if ELITE_INDEXES.has(index):
-		return roundi(at * 1.25)
-	return roundi(at)
+		return scale * 1.5
+	return scale * 1.25 if ELITE_INDEXES.has(index) else scale
+
+
+func enemy_hp(index: int) -> int:
+	return roundi(archetype(index).hp * hp_scale(index))
 
 
 func enemy_layout(index: int) -> ChChariotLayout:
-	# The cook, with this fight's HP. load() returns one cached instance for the whole process, so
-	# the copy has to be real: duplicate(true) drops this script's own fields (body_id, max_hp, slots),
-	# and mirrored() twice inverts every flip back to what the file has. The battle mirrors the enemy
-	# itself, so what the run hands out stays unmirrored.
-	var cook: ChChariotLayout = ResourceLoader.load(ENEMY)
-	var copy := cook.mirrored().mirrored()
-	copy.max_hp = enemy_hp(index)
-	return copy
+	# Generated from the run's seed and the fight's index alone, so a retried fight is the same fight
+	# whatever was read in between. The battle mirrors the enemy itself, so this stays unmirrored.
+	var draw := RandomNumberGenerator.new()
+	draw.seed = hash([seed, index, &"enemy"])
+	var out := ChEnemyGenerator.generate(archetype(index), index, draw, catalog)
+	out.max_hp = enemy_hp(index)
+	return out
 
 
 func player_layout() -> ChChariotLayout:

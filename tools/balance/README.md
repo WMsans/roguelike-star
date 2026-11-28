@@ -51,7 +51,7 @@ file you can copy):
 A `SIDE` is one of:
 
 ```json
-{"layout": "res://game/data/enemies/dozer_cook.tres", "hp": 100000}
+{"layout": "res://tools/balance/layouts/dozer_cook.tres", "hp": 100000}
 {"body_id": "cutter", "hp": 800,
  "parts": [{"slot": [0], "part": "roller"},
            {"slot": [3], "part": "rocket_pod", "flipped": false},
@@ -193,7 +193,7 @@ its range. Paths are dotted into the aggregate:
   "name": "rocket-stays-efficient",
   "player": {"body_id": "cutter", "parts": [{"slot": [0], "part": "roller"}, {"slot": [1], "part": "roller"},
                                             {"slot": [3], "part": "rocket_pod"}]},
-  "enemy": {"layout": "res://game/data/enemies/dozer_cook.tres"},
+  "enemy": {"layout": "res://tools/balance/layouts/dozer_cook.tres"},
   "seeds": {"from": 1, "count": 10},
   "expect": {
     "win_rate": [0.6, 1.0],
