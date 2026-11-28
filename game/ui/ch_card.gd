@@ -99,8 +99,8 @@ func advance(delta: float) -> void:
 	_follow_y.step(delta)
 	offset = Vector2(_follow_x.value, _follow_y.value)
 	# The tilt chases the drawn velocity plus a lean toward the cursor while hovered, eased by the
-	# same near-critical springs as the follow so it eases in and out without ringing. The MAX_TILT
-	# clamp covers the sum: the pinned 12 deg is the card's limit, not the velocity term's alone.
+	# same springs as the follow. They overshoot by design, so the drawn tilt is clamped as well as its
+	# target: the pinned 12 deg is the card's limit, not the velocity term's alone.
 	var lean := 0.0
 	if hovered:
 		lean = clampf((_pointer.x - global_position.x - size.x * 0.5) / maxf(size.x, 1.0),
@@ -108,7 +108,7 @@ func advance(delta: float) -> void:
 	var tilt_target := clampf(_follow_x.velocity * TILT_PER_SPEED + lean, -MAX_TILT, MAX_TILT)
 	_follow_tilt.rest = tilt_target
 	_follow_tilt.step(delta)
-	tilt = _follow_tilt.value
+	tilt = clampf(_follow_tilt.value, -MAX_TILT, MAX_TILT)
 	queue_redraw()
 
 

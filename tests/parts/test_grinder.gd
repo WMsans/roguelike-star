@@ -257,10 +257,37 @@ func test_bloodsaw_15_plus_its_landed_ticks() -> void:
 func test_grinding_engine_makes_melee_neighbours_free() -> void:
 	var ctx := await duel([[[6], &"grinding_engine"], [[7], &"chainsaw"], [[5], &"laser"]], [], 60.0)
 	# The stat hook is folded from the modifiers setup_all caches; a beam neighbour keeps its rate.
-	ctx.setup_all()
 	await step(ctx, 1.0, false, true)
 	assert_eq(of(ctx, 0, &"chainsaw").rate, 0.0, "the melee neighbour costs nothing a second")
 	assert_eq(of(ctx, 0, &"laser").rate, 3.0, "a beam neighbour keeps its 3 a second")
 	# Only the beam paid: the saw's 0 rate was spent as nothing.
 	assert_near(ctx.chariots[0].energy.spent, 3.0, 0.01, "a second of both held parts spends 3 only")
+	_complete()
+
+
+# A forced fire is a firing, so a part that cannot fire is never forced: a Gear Train next to a Meshing
+# Gearbox is tagged melee but is no weapon.
+func test_forced_fire_skips_parts_that_cannot_fire() -> void:
+	var ctx := await duel([[[5], &"gear_train"], [[6], &"meshing_gearbox"], [[7], &"chainsaw"]], [], 60.0)
+	var fired := sink(ctx, ChEvent.PART_FIRED)
+	await step(ctx, TICK, false, true)
+	var sources: Array = fired.map(func(event): return event.source.def.id)
+	assert_eq(sources, [&"chainsaw"], "only the saw fired")
+	_complete()
+
+
+# U34: contact that breaks while the button is up resets the ramp too; contact that holds keeps it.
+func test_heavy_grinder_contact_is_read_with_the_button_up() -> void:
+	var ctx := await duel([[[7], &"heavy_grinder"]], [], 60.0)
+	var grinder := of(ctx, 0, &"heavy_grinder")
+	var foe: ChChariotRuntime = ctx.chariots[1]
+	for wheel in foe.wheels():
+		foe.break_part(wheel, ctx)
+	await step(ctx, 1.05, false, true)
+	assert_eq(grinder.behaviour.seconds, 2, "two ticks of contact")
+	await step(ctx, 0.5)
+	assert_eq(grinder.behaviour.seconds, 2, "still touching: the ramp holds")
+	foe.chassis.global_position.x += 100.0
+	await step(ctx, 0.1)
+	assert_eq(grinder.behaviour.seconds, 0, "contact broke with the button up")
 	_complete()

@@ -219,3 +219,44 @@ func test_bench_warmer_loop_ends() -> void:
 		"the benched batteries add nothing to a benched neighbour")
 	assert_true(not ctx.bus.capped, "no bench loop reaches the bus cap")
 	_complete()
+
+
+func _benched(id: StringName) -> ChBattleContext:
+	var run := _run()
+	run.layout.place(_typed_path([3]), &"bench_warmer")
+	assert_true(run.inventory.add(id), "%s is carried" % id)
+	var world := await _floor()
+	return _context(run, world)
+
+
+# R30: a carried passive's own clock runs (U29, U59), it can stop a death (U79), and it can name the
+# Block that soaks a hit (R14).
+func test_benched_passives_run_every_own_chariot_hook() -> void:
+	var ctx := await _benched(&"compound_plating")
+	await step(ctx, 5.1)
+	assert_eq(ctx.chariots[0].statuses.count(ChStatuses.BLOCK), 5, "Compound Plating's 5 s gain")
+	_free_tracked()
+	ctx = await _benched(&"overflow_valve")
+	await step(ctx, 1.1)
+	assert_eq(ctx.chariots[0].statuses.count(ChStatuses.BLOCK), 3, "Overflow Valve's gain at full energy")
+	_free_tracked()
+	ctx = await _benched(&"emergency_plating")
+	ctx.lose_hp(ctx.chariots[0], 99999, &"hit")
+	assert_eq(ctx.chariots[0].hp, 1, "Emergency Plating saves from the bench")
+	_free_tracked()
+	ctx = await _benched(&"citadel")
+	var body: ChChariotRuntime = ctx.chariots[0]
+	ctx.give_status(body, ChStatuses.BLOCK, 50)
+	var hit := {"target_part": of(ctx, 0, &"chainsaw"), "block_holder": null}
+	ctx._ask_incoming(body, hit)
+	assert_true(hit["block_holder"] == body, "Citadel spends the body's Block from the bench")
+	_complete()
+
+
+# R30: a benched part has no place on the chariot, so it has nothing in front of it and no range.
+func test_benched_parts_have_no_front_and_no_range() -> void:
+	var ctx := await _benched(&"heavy_rounds")
+	await step(ctx, TICK)
+	assert_near(of(ctx, 0, &"chainsaw").rate, 2.0, 0.001, "a benched Heavy Rounds charges nobody")
+	assert_near(ctx.range_of(ctx.chariots[0].bench[0]), 0.0, 0.001, "and has no range")
+	_complete()

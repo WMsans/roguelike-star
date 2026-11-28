@@ -6,7 +6,7 @@ extends ChPartTest
 # projectile only flies on engine frames, so those tests pass frames = true. The melee trigger and
 # the stat hook tests are pure clock and stay synchronous.
 # A part whose behaviour is a stat hook (R10) needs ctx.setup_all(), which is what caches the
-# modifiers the context folds; duel() only calls each behaviour's setup.
+# modifiers the context folds; duel() calls it.
 
 func _count(ctx: ChBattleContext, material: StringName, rect: Rect2i) -> int:
 	return int(ctx.world.count_materials(rect).get(material, 0))
@@ -118,7 +118,6 @@ func test_sinkhole_flask_30_acid_under_the_enemy() -> void:
 func test_universal_solvent_pays_enemy_acid_as_hp() -> void:
 	var ctx := await duel([[[6], &"universal_solvent"], [[7], &"reinforced_frame"]],
 		[[[7], &"reinforced_frame"]], 60.0)
-	ctx.setup_all()
 	var own := of(ctx, 0, &"reinforced_frame")
 	var foe := of(ctx, 1, &"reinforced_frame")
 	assert_true(own != null and foe != null, "both frames mounted")

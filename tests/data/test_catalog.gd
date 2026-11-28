@@ -166,24 +166,6 @@ func test_every_part_has_a_mode() -> void:
 	_complete()
 
 
-# The reach the driver closes with is ChPartDef.reach, not proximity_range: a weapon's reach is the
-# distance it strikes, and only a part that is not a weapon keeps the two equal.
-func test_reach_matches_proximity_range_outside_weapons() -> void:
-	var catalog := ChCatalog.load_default()
-	for id in catalog.parts:
-		var def: ChPartDef = catalog.parts[id]
-		if def.damage <= 0 or def.cooldown <= 0.0:
-			# A passive (Freeze Charge, Ember Battery, Strut) or a wheel brought nothing to bear
-			# before, so its reach stays 0 whatever its proximity_range is.
-			continue
-		if def.tags.has("melee") or def.tags.has("beam"):
-			# Task 5: a melee or beam weapon's reach is the distance it strikes, not a proximity
-			# range, so the two fields are free to differ (the Stinger reaches 48 with no chain).
-			continue
-		assert_near(def.reach, def.proximity_range, 0.001, "%s reach equals its proximity_range" % id)
-	_complete()
-
-
 func test_body_rarities() -> void:
 	# Bodies are bought the same way parts are, so each carries a rarity too: Cutter common,
 	# Dozer uncommon, Corsair rare.

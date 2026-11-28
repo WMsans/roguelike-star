@@ -2,8 +2,8 @@ extends ChPartTest
 
 # Task 24: the frames (U86-U88, R38) and the Mimic Module (R37), one test per part plus the three
 # the brief names. Each asserts the number its row in docs/design-doc/parts-list.md gives.
-# The stat hook (R38's range) and the Mimic's own resolution both run in ctx.setup_all(), so those
-# tests call it after duel(): duel alone calls each behaviour's setup and caches no modifier.
+# The stat hook (R38's range) and the Mimic's own resolution both run in ctx.setup_all(), which
+# duel() calls.
 
 # A child weapon that records the way it was facing when it fired, so the Turret Mount's forced
 # fire can be read back: the forced event is delivered after the mount has put the facing back.
@@ -91,7 +91,6 @@ func test_exo_frame_children_get_one_size_more_range() -> void:
 	var ctx := await duel([[[3], &"exo_frame"], [[3, 0], &"bayonet"],
 		[[3, 1], &"antifreeze_coat"], [[3, 2], &"condenser"], [[3, 3], &"spare_cell"],
 		[[5], &"bellows"]])
-	ctx.setup_all()
 	var bayonet := of(ctx, 0, &"bayonet")
 	var coat := of(ctx, 0, &"antifreeze_coat")
 	var condenser := of(ctx, 0, &"condenser")
@@ -119,7 +118,6 @@ func test_mimic_module_copies_the_part_in_front() -> void:
 	if mimic == null or saw == null:
 		_complete()
 		return
-	ctx.setup_all()
 	assert_eq(mimic.def.id, &"mimic_module", "the Mimic keeps its own id")
 	assert_eq(mimic.def.damage, saw.def.damage, "the copied damage")
 	assert_eq(mimic.def.mode, ChPartDef.MODE_MELEE, "the copied firing mode")
@@ -147,7 +145,6 @@ func test_mimic_copies_a_chainsaw_and_holds() -> void:
 	if mimic == null or saw == null:
 		_complete()
 		return
-	ctx.setup_all()
 	var hits := sink(ctx, ChEvent.HIT)
 	await step(ctx, 1.2, false, true)
 	var saw_hits := 0
@@ -177,7 +174,6 @@ func test_mimic_with_a_wheel_ahead_stays_inert() -> void:
 	if mimic == null:
 		_complete()
 		return
-	ctx.setup_all()
 	assert_eq(mimic.def.id, &"mimic_module", "the Mimic keeps its own id")
 	assert_eq(mimic.def.mode, ChPartDef.MODE_PASSIVE, "it stays passive")
 	assert_true(not mimic.def.is_wheel(), "and it did not become a wheel")
@@ -195,7 +191,6 @@ func test_mimic_copies_the_next_occupied_slot_ahead() -> void:
 	if mimic == null or saw == null:
 		_complete()
 		return
-	ctx.setup_all()
 	assert_eq(mimic.def.id, &"mimic_module", "the Mimic keeps its own id")
 	assert_eq(mimic.def.damage, saw.def.damage, "the next occupied slot ahead is copied")
 	assert_eq(mimic.def.mode, ChPartDef.MODE_MELEE, "with its firing mode")
@@ -248,7 +243,6 @@ func test_mimic_copies_the_front_part_on_a_real_body() -> void:
 # left Mimic is not copied either, so the wheel case cannot hide behind the Mimic rule.
 func test_two_mimics_do_nothing() -> void:
 	var ctx := await duel([[[0], &"mimic_module"], [[1], &"mimic_module", true]])
-	ctx.setup_all()
 	var mimics: Array[ChPartRuntime] = []
 	for part in ctx.chariots[0].parts:
 		if part.def != null and part.def.id == &"mimic_module":
@@ -262,4 +256,23 @@ func test_two_mimics_do_nothing() -> void:
 		assert_true(mimic.behaviour != null and mimic.behaviour.has_method("resolve"),
 			"with no copy taken")
 	assert_eq(fired.size(), 0, "and nothing fires")
+	_complete()
+
+
+# U86: a melee weapon on the turret strikes forward and back, half each way, so one enemy in front of
+# it takes one half, not two.
+func test_turret_melee_hits_the_enemy_in_front_once() -> void:
+	var ctx := await duel([[[7], &"turret_mount"], [[7, 0], &"chainsaw"]],
+		[[[7], &"turret_mount"], [[7, 0], &"strut"]], 60.0)
+	var foe: ChChariotRuntime = ctx.chariots[1]
+	var before := foe.hp
+	await step(ctx, TICK, false, true)
+	assert_eq(before - foe.hp, 8, "half of 15, once")
+	_complete()
+
+
+# R37: the Mimic only reaches 20 cells ahead. Slots 0 and 7 are 42 cells apart.
+func test_mimic_out_of_range_stays_inert() -> void:
+	var ctx := await duel([[[0], &"mimic_module"], [[7], &"chainsaw"]])
+	assert_eq(of(ctx, 0, &"mimic_module").def.mode, ChPartDef.MODE_PASSIVE, "nothing close enough to copy")
 	_complete()

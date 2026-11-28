@@ -532,7 +532,7 @@ Very strong, usually a build's core. Price 12 gold.
 
 | ID | Name | Tags | En | CD | Int | Rng | Ext | Effect | SCAMPER |
 |---|---|---|---|---|---|---|---|---|---|
-| R37 | Mimic Module | Tricky | 0 | — | 50 | — | — | Copies the part in the slot immediately in front of it (the side it faces): same effect, firing mode, cooldown and energy cost. Its own integrity. | A: Balatro Blueprint |
+| R37 | Mimic Module | Tricky | 0 | — | 50 | — | — | Copies the nearest part in front of it (the side it faces) within 20 cells, never a wheel: same effect, firing mode, cooldown and energy cost. Its own integrity. | A: Balatro Blueprint |
 | R38 | Exo-Frame | Tricky, Stats | 0 | — | 80 | — | 4 | Parts mounted on this have one size more range (S → M → L). | M: Hub Frame |
 
 ## 6. Open

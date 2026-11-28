@@ -659,8 +659,8 @@
    },
    "expect": {
     "win_rate": [
-     0.75,
-     0.875
+     0.875,
+     1.0
     ],
     "mean_fight_seconds": [
      22.5,

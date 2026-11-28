@@ -4,7 +4,7 @@ extends ChPartTest
 # asserting the number its row in docs/design-doc/parts-list.md gives.
 # The two shooters (U55, U57) aim at the far rig, so their bolts need engine frames; the status
 # passives stay synchronous. The stat hooks (U56, R26) need ctx.setup_all(), which caches the
-# modifiers the context folds; duel() only calls each behaviour's setup.
+# modifiers the context folds; duel() calls it.
 
 # The unbroken part mounted at `slot` on `side`, or null. parts[] is in the builder's depth-first
 # order (highest slot first), so tests name the slot rather than the array index.
@@ -96,7 +96,6 @@ func test_coolant_pump_makes_neighbours_lose_slow_twice_as_fast() -> void:
 	if near == null or far == null:
 		_complete()
 		return
-	ctx.setup_all()
 	ctx.give_status(near, ChStatuses.SLOW, 4)
 	ctx.give_status(far, ChStatuses.SLOW, 4)
 	await step(ctx, 1.1)
@@ -232,7 +231,6 @@ func test_overdrive_runs_own_speedup_at_triple_speed() -> void:
 	if fast == null or slow == null or foe == null:
 		_complete()
 		return
-	ctx.setup_all()
 	ctx.give_status(fast, ChStatuses.SPEEDUP, 1)
 	ctx.give_status(foe, ChStatuses.SPEEDUP, 1)
 	assert_near(ctx.stat(fast, ChBattleContext.STAT_TICK_RATE, fast.tick_rate()), 3.0,
@@ -241,4 +239,31 @@ func test_overdrive_runs_own_speedup_at_triple_speed() -> void:
 		0.001, "an own part with no Speedup stays at normal speed")
 	assert_near(ctx.stat(foe, ChBattleContext.STAT_TICK_RATE, foe.tick_rate()), 2.0,
 		0.001, "an enemy part's Speedup stays at double")
+	_complete()
+
+
+# U53 on a shipping body: the Corsair's wheel is the nearer part by x but further away in all, so the
+# part in front of slot 5 is the weapon in slot 6.
+func test_overclocker_fronts_the_weapon_not_the_wheel_on_the_corsair() -> void:
+	var world: PixelWorld = await make_world()
+	world.fill_rect(Rect2i(0, GROUND_TOP, 480, 20), &"rock")
+	var catalog := ChCatalog.load_default()
+	var layout := ChChariotLayout.new()
+	layout.body_id = &"corsair"
+	for mount in [[0, WHEEL_ID], [1, WHEEL_ID], [5, &"overclocker"], [6, &"rocket_pod"]]:
+		layout.place(_typed_path([mount[0]]), mount[1])
+	var ctx := ChBattleContext.new()
+	ctx.world = world
+	ctx.bus = ChEventBus.new()
+	ctx.catalog = catalog
+	var rigs: Array[ChChariotRuntime] = [
+		ChChariotBuilder.build(world, _parent(), layout, catalog, 0, Vector2(160, 140), false)]
+	ctx.chariots = rigs
+	ctx.setup_all()
+	var clock := of(ctx, 0, &"overclocker")
+	assert_true(clock.behaviour._front_part(ctx) == of(ctx, 0, &"rocket_pod"), "the rocket is in front")
+	# One size more range brings the wheel (12.8 cells) inside it: the rocket (9) is still the nearer.
+	clock.def = clock.def.copy()
+	clock.def.proximity_range = 20.0
+	assert_true(clock.behaviour._front_part(ctx) == of(ctx, 0, &"rocket_pod"), "and still with more range")
 	_complete()

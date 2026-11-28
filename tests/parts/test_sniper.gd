@@ -125,7 +125,6 @@ func test_stabiliser_drops_the_periods_it_spent_driving() -> void:
 # U41: the weapon in front deals +50 a hit and takes 3 s longer to reload.
 func test_long_barrel_50_more_and_3_more_seconds() -> void:
 	var ctx := await duel([[[6], &"long_barrel"], [[7], &"stinger"]], [], 60.0)
-	ctx.setup_all()  # the cooldown stat comes from the modifiers setup_all caches
 	var stinger := of(ctx, 0, &"stinger")
 	var foe: ChChariotRuntime = ctx.chariots[1]
 	assert_true(stinger != null and of(ctx, 0, &"long_barrel") != null,
@@ -181,4 +180,12 @@ func test_piercing_railgun_500_on_the_hull_with_nothing_on_the_line() -> void:
 	assert_eq(_paid(hits, gun), [500], "once")
 	if hits.size() == 1:
 		assert_true(hits[0].data["target_part"] == null, "on the hull, not a part")
+	_complete()
+
+
+# U41: a weapon out of range is not in front, so its cooldown stays its own.
+func test_long_barrel_out_of_range_changes_nothing() -> void:
+	var ctx := await duel([[[0], &"long_barrel"], [[7], &"minigun"]], [], 120.0)
+	await step(ctx, TICK)
+	assert_near(of(ctx, 0, &"minigun").cooldown, 0.5, 0.001, "a weapon out of range keeps its cooldown")
 	_complete()

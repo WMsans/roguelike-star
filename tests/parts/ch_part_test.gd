@@ -57,7 +57,7 @@ func _build_rig(world: PixelWorld, catalog: ChCatalog, mounts: Array, origin: Ve
 	return runtime
 
 # Builds two mirrored RIG chariots (side 0 at x 160, side 1 `gap` cells further right) over a rock
-# floor, mounts every entry, calls each behaviour's setup and returns the battle context.
+# floor, mounts every entry, runs ctx.setup_all and returns the battle context.
 func duel(mine: Array, theirs: Array = [], gap := 40.0) -> ChBattleContext:
 	var world: PixelWorld = await make_world()
 	world.fill_rect(Rect2i(0, GROUND_TOP, 480, 20), &"rock")
@@ -69,10 +69,9 @@ func duel(mine: Array, theirs: Array = [], gap := 40.0) -> ChBattleContext:
 	ctx.bus = ChEventBus.new()
 	ctx.catalog = catalog
 	ctx.chariots = [player, enemy]
-	for rig in ctx.chariots:
-		for part in rig.parts:
-			if part.behaviour != null:
-				part.behaviour.setup(ctx)
+	# The one setup path ChBattle uses: it resolves Mimics, caches the stat and gain hooks and sets
+	# every behaviour up, so a part test never runs a fight whose hooks are missing.
+	ctx.setup_all()
 	return ctx
 
 # Ticks at 1/60 for `seconds`, driving and pressing only side 0. With `frames` true it awaits one

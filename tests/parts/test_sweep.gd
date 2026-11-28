@@ -2,7 +2,7 @@ extends ChPartTest
 
 # Task 7: the part sweep (Review Focus 1 and 2). Every part the catalog holds is mounted on slot 3
 # of the mirrored side-1 RIG and fights a side-0 RIG carrying a Steel Plate for 3 s, both sides
-# pressing and holding, with frames = false so the fight is the ctx clock alone.
+# pressing and holding, through setup_all (so the stat and gain hooks run) and with every part ready.
 # Two things are asserted: nothing a part does lands a HIT on its own side, and no part errors. A
 # script error that kills the whole test body is caught by ChTest's completion marker (the runner
 # reads a missing _complete() as a failure); an error inside fire/continuous_tick/process only aborts
@@ -12,6 +12,7 @@ extends ChPartTest
 # triggering with no target left must not error either.
 
 const TICKS := 180  # 3 s at 60 fps, both sides pressing and holding
+const FRAME_TICKS := 60
 const KILL_TICK := 60  # 1 s: the second pass kills the target here
 const TARGET: Array = [[3], &"steel_plate"]  # side 0's one part: a passive that only soaks
 
@@ -49,6 +50,11 @@ func _sweep(catalog: ChCatalog, id: StringName, kill_target: bool) -> void:
 	var hits: Array[ChEvent] = []
 	ctx.bus.subscribe(RefCounted.new(), ChEvent.HIT, func(event: ChEvent): hits.append(event))
 	var killed := false
+	# Cooldowns start full, and 3 s is shorter than most of them: every part starts ready, so the sweep
+	# fires what it sweeps.
+	for chariot in ctx.chariots:
+		for part in chariot.parts:
+			part.cooldown_left = 0.0
 	for tick in TICKS:
 		if kill_target and not killed and tick >= KILL_TICK:
 			# The target is gone: no HP and no hull, so a part that reads either has to hold.
@@ -56,5 +62,8 @@ func _sweep(catalog: ChCatalog, id: StringName, kill_target: bool) -> void:
 			ctx.chariots[0].chassis.free()
 			killed = true
 		ctx.tick(TICK, [0.0, 0.0], [true, true], [true, true])
+		# Real frames for the first second, so a projectile fired on tick 0 flies and lands.
+		if tick < FRAME_TICKS:
+			await Engine.get_main_loop().process_frame
 	for hit in hits:
 		assert_true(hit.data["target_side"] != hit.side, "%s: a HIT landed on its own side" % id)

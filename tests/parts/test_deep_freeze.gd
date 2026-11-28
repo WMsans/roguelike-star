@@ -72,26 +72,27 @@ func test_cryo_cannon_40_damage_and_double_frost_on_wet() -> void:
 	_complete()
 
 
-# U09: 100 on the body, and an enemy holder's Freeze gives this 1 Speedup.
+# U09: 100 on the body it meets, at range, and an enemy part's Freeze (not the hull's) gives 1 Speedup.
 func test_icebreaker_100_damage_and_speedup_on_enemy_freeze() -> void:
-	var ctx := await duel([[[7], &"icebreaker"]], [], 20.0)
+	var ctx := await duel([[[7], &"icebreaker"]], [[[0], &"reinforced_frame"]], 100.0)
 	var foe: ChChariotRuntime = ctx.chariots[1]
 	var hits := sink(ctx, ChEvent.HIT)
-	await step(ctx, 7.1)
-	await step(ctx, TICK, true)
+	await step(ctx, 7.1, false, false, 0.0, true)
+	await step(ctx, TICK, true, false, 0.0, true)
+	await step(ctx, 1.5, false, false, 0.0, true)
 	assert_eq(hits.size(), 1, "the breaker landed once")
-	assert_eq(int(hits[0].data["hp_damage"]), 100, "the breaker pays 100")
+	assert_eq(int(hits[0].data["hp_damage"]) if not hits.is_empty() else 0, 100, "the breaker pays 100")
 	var breaker := of(ctx, 0, &"icebreaker")
 	ctx.give_status(foe, ChStatuses.FREEZE, 1)
-	assert_eq(breaker.statuses.count(ChStatuses.SPEEDUP), 1,
-		"the enemy body's Freeze gave it 1 Speedup")
+	assert_eq(breaker.statuses.count(ChStatuses.SPEEDUP), 0, "the hull's Freeze is no enemy part's")
+	ctx.give_status(of(ctx, 1, &"reinforced_frame"), ChStatuses.FREEZE, 1)
+	assert_eq(breaker.statuses.count(ChStatuses.SPEEDUP), 1, "an enemy part's Freeze gives 1 Speedup")
 	_complete()
 
 
 # U10: own parts within range lose Freeze twice as fast; the coat itself does not.
 func test_antifreeze_coat_doubles_own_freeze_decay() -> void:
 	var ctx := await duel([[[6], &"antifreeze_coat"], [[7], &"spare_cell"]], [], 60.0)
-	ctx.setup_all()
 	var coat := of(ctx, 0, &"antifreeze_coat")
 	var neighbour := of(ctx, 0, &"spare_cell")
 	assert_true(coat != null and neighbour != null, "both parts mounted")
@@ -185,7 +186,6 @@ func test_absolute_zero_3_times_the_enemys_freeze() -> void:
 func test_permafrost_stops_freeze_decay_on_wet_enemy_parts() -> void:
 	var ctx := await duel([[[7], &"permafrost"]],
 		[[[0], &"reinforced_frame"], [[2], &"spare_cell"]], 60.0)
-	ctx.setup_all()
 	var wet := of(ctx, 1, &"reinforced_frame")
 	var dry := of(ctx, 1, &"spare_cell")
 	assert_true(wet != null and dry != null, "both enemy parts mounted")

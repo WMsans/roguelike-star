@@ -132,7 +132,6 @@ func test_lightning_rod_takes_the_sparks() -> void:
 	var rod := of(ctx, 0, &"lightning_rod")
 	var neighbour := of(ctx, 0, &"spare_cell")
 	assert_true(rod != null and neighbour != null, "both parts mounted")
-	ctx.setup_all()
 	var gains := sink(ctx, ChEvent.STATUS_GAINED)
 	ctx.throw_sparks(neighbour, neighbour.anchor_world())
 	assert_true(rod.statuses.count(ChStatuses.SHOCK) > 0, "the Rod holds the Shock")
@@ -288,7 +287,6 @@ func test_sharpener_3_more_on_a_melee_neighbour() -> void:
 # C35: the weapon in front deals +20 and costs +1 energy (or +1 per second when it is continuous).
 func test_heavy_rounds_20_more_and_1_more_energy() -> void:
 	var ctx := await duel([[[6], &"heavy_rounds"], [[7], &"minigun"]], [], 60.0)
-	ctx.setup_all()
 	var gun := of(ctx, 0, &"minigun")
 	var foe: ChChariotRuntime = ctx.chariots[1]
 	var before := foe.hp
@@ -299,7 +297,38 @@ func test_heavy_rounds_20_more_and_1_more_energy() -> void:
 	await step(ctx, 1.5, false, false, 0.0, true)
 	assert_eq(before - foe.hp, 26, "and its hit deals 20 more")
 	var beam := await duel([[[6], &"heavy_rounds"], [[7], &"laser"]], [], 60.0)
-	beam.setup_all()
 	await step(beam, TICK)
 	assert_eq(of(beam, 0, &"laser").rate, 4.0, "a continuous weapon in front costs 1 more a second")
+	_complete()
+
+
+# "Deal N damage" with no geometry word pays the enemy hull at any distance, and the hull even when an
+# enemy part stands nearer. 120 cells is a normal fight's gap: every reach box is far short of it.
+func test_hull_damage_parts_pay_the_hull_at_range() -> void:
+	for row in [
+			[&"targeting_computer", 5.1, 10], [&"pyre", 5.1, 7], [&"absolute_zero", 6.1, 21],
+			[&"spiked_shield", 6.1, 25]]:
+		var ctx := await duel([[[6], row[0]]], [[[0], &"spare_cell"]], 120.0)
+		var foe: ChChariotRuntime = ctx.chariots[1]
+		var cell := of(ctx, 1, &"spare_cell")
+		await step(ctx, row[1])
+		match row[0]:
+			&"pyre": ctx.give_status(foe, ChStatuses.FLAME, 7)
+			&"absolute_zero": ctx.give_status(foe, ChStatuses.FREEZE, 7)
+			&"spiked_shield": ctx.give_status(ctx.chariots[0], ChStatuses.BLOCK, 25)
+		var before := foe.hp
+		var integrity := cell.integrity
+		await step(ctx, TICK, true)
+		assert_eq(before - foe.hp, row[2], "%s pays its damage at 120 cells" % row[0])
+		assert_eq(cell.integrity, integrity, "%s hits the hull, not the part" % row[0])
+		_free_tracked()
+	_complete()
+
+
+# C35: out of range there is no weapon in front, so it neither pays nor charges. Slots 0 and 7 are 42
+# cells apart; S is 12.
+func test_heavy_rounds_out_of_range_changes_nothing() -> void:
+	var ctx := await duel([[[0], &"heavy_rounds"], [[7], &"minigun"]], [], 120.0)
+	await step(ctx, TICK)
+	assert_eq(of(ctx, 0, &"minigun").cost, 1, "a weapon out of range keeps its cost")
 	_complete()

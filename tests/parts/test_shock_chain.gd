@@ -7,7 +7,7 @@ extends ChPartTest
 # A part that reads a status the fight would decay is given it just before the press, so the number
 # the row names is the number the hit reads.
 # The parts whose behaviour is a stat or gain hook (R07, R09, U18) need ctx.setup_all(), which is
-# what caches the modifiers the context folds; duel() only calls each behaviour's setup.
+# what caches the modifiers the context folds; duel() calls it.
 
 # Every unbroken part of `side` carrying `id`, in mount order.
 func _parts_of(ctx: ChBattleContext, side: int, id: StringName) -> Array:
@@ -119,7 +119,6 @@ func test_capacitor_gains_energy_for_shock_in_range() -> void:
 func test_wet_wire_doubles_shock_from_sparks_on_wet_enemy_parts() -> void:
 	var ctx := await duel([[[6], &"wet_wire"], [[7], &"spare_cell"]],
 		[[[0], &"reinforced_frame"], [[5], &"reinforced_frame"]], 60.0)
-	ctx.setup_all()
 	var foes := _parts_of(ctx, 1, &"reinforced_frame")
 	assert_eq(foes.size(), 2, "both enemy parts mounted")
 	var wet: ChPartRuntime = foes[0]
@@ -167,7 +166,6 @@ func test_storm_core_jumps_end() -> void:
 	for slot in range(6):
 		mounts.append([[slot], &"reinforced_frame"])
 	var ctx := await duel([[[7], &"storm_core"]], mounts, 60.0)
-	ctx.setup_all()
 	assert_true(of(ctx, 0, &"storm_core") != null, "the storm core mounted")
 	var parts := _parts_of(ctx, 1, &"reinforced_frame")
 	assert_eq(parts.size(), 6, "six packed enemy parts mounted")
@@ -209,7 +207,6 @@ func test_lightning_bolt_150_damage_and_a_large_explosion() -> void:
 func test_superconductor_doubles_enemy_shock_and_refuses_it_on_own_parts() -> void:
 	var ctx := await duel([[[6], &"superconductor"], [[7], &"spare_cell"]],
 		[[[0], &"reinforced_frame"]], 60.0)
-	ctx.setup_all()
 	var own := of(ctx, 0, &"spare_cell")
 	var foe := of(ctx, 1, &"reinforced_frame")
 	var body: ChChariotRuntime = ctx.chariots[0]

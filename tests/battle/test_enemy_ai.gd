@@ -255,3 +255,12 @@ func test_no_hold_without_continuous_parts() -> void:
 	var rig := _rig([_part_with(_weapon(10.0))], 20.0, 20.0)
 	assert_true(not ChEnemyAI.should_hold(rig, 2.0, HALF), "a cooldown-only rig never holds")
 	_complete()
+
+
+# A weapon that fires a projectile has no reach of its own; a proximity range copied into it would
+# make the enemy close to 12 cells before it fires.
+func test_only_held_and_melee_weapons_carry_reach() -> void:
+	for def in ChCatalog.load_default().parts.values():
+		if def.mode == ChPartDef.MODE_COOLDOWN and not def.tags.has("melee"):
+			assert_near(def.reach, 0.0, 0.001, "%s has no reach" % def.id)
+	_complete()

@@ -160,7 +160,6 @@ func test_eternal_flame_stops_flame_decay_on_oiled_parts() -> void:
 	# Two slots on, so the Oil the oiled part drips does not reach the dry one's sample.
 	var dry := of(ctx, 1, &"spare_cell")
 	assert_true(oiled != null and dry != null, "both enemy parts mounted")
-	ctx.setup_all()
 	ctx.give_status(oiled, ChStatuses.FLAME, 5)
 	ctx.give_status(oiled, ChStatuses.OIL, 5)
 	ctx.give_status(dry, ChStatuses.FLAME, 5)

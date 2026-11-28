@@ -228,6 +228,8 @@ func test_front_and_back_follow_facing() -> void:
 	var body := _body(positions)
 	var defs: Array[ChPartDef] = [_part(&"a", 0, 0.0, ChPartDef.MODE_PASSIVE), _part(&"b", 0, 0.0, ChPartDef.MODE_PASSIVE),
 		_part(&"c", 0, 0.0, ChPartDef.MODE_PASSIVE)]
+	for def in defs:
+		def.proximity_range = 12.0  # S: front and back are neighbours
 	var catalog := _catalog(defs, body)
 	var world: PixelWorld = await make_world()
 	_ground(world)
