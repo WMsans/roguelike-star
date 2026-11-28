@@ -150,3 +150,15 @@ func test_wheel_slots() -> void:
 	for id in [&"cutter", &"dozer", &"corsair"]:
 		assert_eq(_cat().body(id).wheel_slots(), [0, 1] as Array[int], "%s's mounts" % id)
 	_complete()
+
+
+func test_title_and_style_reach_the_chariot() -> void:
+	var a: ChEnemyArchetype = ChEnemyArchetype.load_all()[&"oil_baron"]
+	var layout := _gen(a, 4, 1)
+	assert_eq(layout.title, "Oil Baron", "the layout carries the name")
+	assert_eq(layout.drive_style, &"", "and the archetype's own empty style")
+	var world := await make_world()
+	var rig := ChChariotBuilder.build(world, _parent(), layout.mirrored(), _cat(), 1, Vector2(200, 100), true)
+	assert_eq(rig.title, "Oil Baron", "the built chariot too")
+	assert_eq(rig.style(), &"", "not the Corsair's brawler")
+	_complete()

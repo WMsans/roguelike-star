@@ -18,6 +18,8 @@ static func generate(archetype: ChEnemyArchetype, fight_index: int, rng: RandomN
 	var layout := ChChariotLayout.new()
 	layout.body_id = archetype.body_id
 	layout.max_hp = archetype.hp
+	layout.title = archetype.display_name
+	layout.drive_style = archetype.drive_style
 	var wheels: Array[ChPartDef] = []
 	var parts: Array[ChPartDef] = []
 	for id in archetype.pool:

@@ -8,6 +8,10 @@ var body_id: StringName = &""
 # The chariot's starting HP when it isn't the body's: 0 means the body's own hp. Enemies grow over a
 # run through rarer parts and more max HP (core-mechanics.md §8), and this is that lever.
 var max_hp: int = 0
+# An enemy's name and drive style, from its archetype. &"body" drives as the body def does, which is
+# every layout that isn't generated; an empty style is a real one (approach, then hold in reach).
+var title: String = ""
+var drive_style: StringName = &"body"
 var slots: Dictionary[int, ChSlotNode] = {}  # body slot index -> node
 # Passives carried in the inventory that fight anyway (the Bench Warmer, R30), as {id, state}.
 # The builder turns each one into a bodyless ChPartRuntime in the chariot's bench.
@@ -249,6 +253,8 @@ func mirrored() -> ChChariotLayout:
 	var copy := ChChariotLayout.new()
 	copy.body_id = body_id
 	copy.max_hp = max_hp
+	copy.title = title
+	copy.drive_style = drive_style
 	copy.inventory_count = inventory_count
 	copy.parts_sold = parts_sold
 	var stack: Array = []

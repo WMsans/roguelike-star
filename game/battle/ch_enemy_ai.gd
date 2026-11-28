@@ -8,6 +8,10 @@ class_name ChEnemyAI extends RefCounted
 # measured from the part's own edge along its facing, which is exactly what ChBehaviour._reach_box
 # measures. proximity_range is the proximity-chain range and never a weapon's reach.
 
+# Cells a projectile weapon (no reach of its own) is driven to. Inside a lob's 60-cell landing (speed
+# 60, gravity 60, 45 degrees), so a lob and a straight shot both hit from here.
+const SHOT_RANGE := 50.0
+
 static func reach(chariot: ChChariotRuntime) -> float:
 	# The shortest reach the chariot can bring to bear; INF when it carries no weapon that has one,
 	# which leaves decide holding still rather than charging in. A broken part is out of the fight, a
@@ -16,14 +20,19 @@ static func reach(chariot: ChChariotRuntime) -> float:
 	var best := INF
 	for part in chariot.parts:
 		var def: ChPartDef = part.def
-		if def == null or part.broken or def.damage <= 0 or def.reach <= 0.0:
+		if def == null or part.broken:
+			continue
+		var cells := def.reach if def.damage > 0 else 0.0
+		if cells <= 0.0 and def.mode == ChPartDef.MODE_COOLDOWN and def.tags.has("weapon"):
+			cells = SHOT_RANGE
+		if cells <= 0.0:
 			continue
 		if def.mode != ChPartDef.MODE_COOLDOWN and def.mode != ChPartDef.MODE_MELEE \
 				and def.mode != ChPartDef.MODE_BEAM:
 			continue
 		if def.mode == ChPartDef.MODE_COOLDOWN and part.charges_left == 0:
 			continue
-		best = minf(best, def.reach)
+		best = minf(best, cells)
 	return best
 
 # cells; how far the kiter's rest band reaches below its hold, and how far outside hull contact its
@@ -81,10 +90,12 @@ static func should_press(chariot: ChChariotRuntime, target_x: float, target_half
 	# so measuring from the part already covers the attacker's half-width; only the target's half is
 	# added, since its hull edge is what the swing has to touch.
 	var cost := 0
+	var any_ready := false
 	var in_reach := false
 	for part in chariot.parts:
 		if not part.is_ready():
 			continue
+		any_ready = true
 		cost += part.cost
 		var range_cells := part.def.reach
 		# Measure from the part's edge (anchor + facing x half its length) and count only targets
@@ -95,7 +106,7 @@ static func should_press(chariot: ChChariotRuntime, target_x: float, target_half
 			in_reach = in_reach or (along >= 0.0 and along <= range_cells + target_half)
 		else:
 			in_reach = in_reach or along >= 0.0
-	if cost == 0:
+	if not any_ready:  # not the cost: a volley can be free (Juggernaut)
 		return false
 	var pool := chariot.energy
 	return pool.value >= pool.cap or (in_reach and pool.value >= PRESS_SHARE * cost)

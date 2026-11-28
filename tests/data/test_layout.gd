@@ -192,3 +192,13 @@ func test_swap_body_across_sizes_matches_relative_position() -> void:
 	assert_true(layout.get_node([1]) != null and layout.get_node([0]) == null,
 		"it reseated on the big hull's corner slot 1, not the raw-nearest slot 0")
 	_complete()
+
+
+func test_mirrored_keeps_title_and_style() -> void:
+	var layout := _layout(&"A")
+	assert_eq(layout.drive_style, &"body", "a fresh layout drives as its body does")
+	layout.title = "Oil Baron"
+	layout.drive_style = &"kiter"
+	assert_eq(layout.mirrored().title, "Oil Baron", "the mirror keeps the name")
+	assert_eq(layout.mirrored().drive_style, &"kiter", "and the style")
+	_complete()

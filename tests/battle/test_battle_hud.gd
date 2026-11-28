@@ -154,3 +154,12 @@ func test_hud_has_no_slabs() -> void:
 	assert_eq(hud.player_hp.text, "78 / 100", "the readout is unchanged")
 	assert_true(hud.player_name.get_theme_constant(&"outline_size") >= 2, "names read over the sky")
 	_complete()
+
+
+func test_hud_names_the_enemy() -> void:
+	var hud := _hud()
+	var enemy := _chariot(_body("Dozer", 200), 30, 20.0, 20.0)
+	enemy.title = "Oil Baron"
+	hud.show_state(_chariot(_body("Cutter", 100), 78, 20.0, 20.0), enemy)
+	assert_eq(hud.enemy_name.text, "Oil Baron", "an enemy with a name shows it")
+	_complete()

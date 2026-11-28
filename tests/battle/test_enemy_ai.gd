@@ -264,3 +264,41 @@ func test_only_held_and_melee_weapons_carry_reach() -> void:
 		if def.mode == ChPartDef.MODE_COOLDOWN and not def.tags.has("melee"):
 			assert_near(def.reach, 0.0, 0.001, "%s has no reach" % def.id)
 	_complete()
+
+
+# A projectile weapon has no reach of its own, so the driver closes to SHOT_RANGE, where a lob lands
+# and a straight shot hits; a chariot with no weapon still has nowhere to be.
+func test_shot_range_for_projectile_weapons() -> void:
+	assert_near(ChEnemyAI.reach(_rig([_part(&"rocket_pod")], 20.0, 20.0)), 50.0, 0.001, "a lone rocket")
+	assert_near(ChEnemyAI.reach(_rig([_part(&"tnt_launcher")], 20.0, 20.0)), 50.0, 0.001,
+		"a weapon whose crate does the damage counts too")
+	assert_near(ChEnemyAI.reach(_rig([_part(&"rocket_pod"), _part(&"chainsaw")], 20.0, 20.0)), 24.0, 0.001,
+		"the shorter reach wins")
+	assert_true(is_inf(ChEnemyAI.reach(_rig([_part(&"shield_generator")], 20.0, 20.0))), "no weapon")
+	var broken := _part(&"rocket_pod")
+	broken.broken = true
+	assert_true(is_inf(ChEnemyAI.reach(_rig([broken], 20.0, 20.0))), "a broken one is out")
+	_complete()
+
+
+# Juggernaut makes a driving chariot's volley free: a free volley is still a volley.
+func test_free_volley_is_pressed() -> void:
+	var rocket := _part(&"rocket_pod")
+	rocket.cost = 0
+	var rig := _rig([rocket], 20.0, 10.0)
+	assert_true(ChEnemyAI.should_press(rig, 100.0, HALF), "a ready free rocket facing the target")
+	rocket.cooldown_left = 1.0
+	assert_true(not ChEnemyAI.should_press(rig, 100.0, HALF), "nothing ready is still a dud")
+	_complete()
+
+
+# The layout's drive style beats the body's; &"body", the default, defers to it.
+func test_layout_style_beats_the_body() -> void:
+	var rig := _rig([], 20.0, 20.0)
+	rig.body_def = ChCatalog.load_default().body(&"corsair")
+	assert_eq(rig.style(), &"brawler", "the default is the body's own")
+	rig.drive_style = &"kiter"
+	assert_eq(rig.style(), &"kiter", "a set style wins")
+	rig.drive_style = &""
+	assert_eq(rig.style(), &"", "and an empty one really is empty")
+	_complete()

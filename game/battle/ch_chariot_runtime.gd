@@ -31,11 +31,17 @@ var bench: Array[ChPartRuntime] = []
 # Run counts copied in from the layout: parts carried (U68) and parts sold (R29).
 var inventory_count: int = 0
 var parts_sold: int = 0
+var title: String = ""  # the enemy's name, from its layout; empty shows the body's
+var drive_style: StringName = &"body"  # from the layout; see style()
 var driving: bool = false  # set from energy.tick's drove each tick; wheels read it
 
 var statuses := ChStatuses.new()  # the body's statuses
 var last_anchor: Vector2 = Vector2.ZERO  # the last chassis reading, for a freed chassis
 var _mass_settled := false  # settle_mass has applied the def mass
+
+func style() -> StringName:
+	# How the AI drives this chariot: the layout's style, or the body's own.
+	return drive_style if drive_style != &"body" else body_def.drive_style
 
 func anchor_world() -> Vector2:
 	if chassis != null and is_instance_valid(chassis):
