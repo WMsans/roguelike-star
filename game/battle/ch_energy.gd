@@ -36,7 +36,7 @@ func try_pay(cost: float) -> bool:
 func tick(delta: float, driving: bool, regen_mult := 1.0) -> Dictionary:
 	# Regen first, so a tick that both refills and pays can fire a part that was one point short.
 	# minf clamps the pool rather than letting it overflow, so regen buys nothing above cap.
-	# regen_mult is the body's statuses: 0 frozen, 2 Speedup, 0.5 Slow.
+	# regen_mult is the body's statuses: 0.5 Freeze or Slow, 2 Speedup.
 	value = minf(value + regen * regen_mult * delta, cap)
 	var drove: bool = false
 	# A drive that does not fit is not taken: driving spends nothing, so a

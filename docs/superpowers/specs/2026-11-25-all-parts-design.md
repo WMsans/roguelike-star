@@ -147,7 +147,7 @@ The burning flag, the freeze meter and the chariot-wide burn tick (`ChDamage.bur
 - **Where damage lands:** status damage on a part wears its integrity only. On the body it hits HP.
   Weapon hits still lower HP and integrity together (`core-mechanics.md` §3.4).
 - **Body statuses:**
-  - Freeze pauses energy regen.
+  - Freeze halves energy regen, with or without Slow or Speedup (was: pauses it, which froze both sides into draws).
   - Speedup doubles regen and Slow halves it.
   - Block protects HP.
 - **Flame cancelling Wet** releases a puff of steam cells next to the part.
@@ -461,7 +461,7 @@ These came out of the Stage 1 reviews. Each later plan picks up the ones in its 
 **Polish:**
 - Two opposing materials on one holder (fire and ice) still flap GAINED/LOST every second.
 - Flame under `fire_halved` rounds per second, so Flame 1 still deals 1.
-- Keyword texts leave out body effects: Freeze pausing regen, Speedup and Slow changing it.
+- Keyword texts leave out body effects: Freeze halving regen, Speedup and Slow changing it.
 - `sample_rect` ignores chassis rotation, and `touching` ignores part rotation.
 - Wet and Freeze badges are both blue; revisit before the Deep Freeze batch.
 - Badge rows of adjacent narrow parts can overlap.
