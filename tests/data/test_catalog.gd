@@ -67,7 +67,7 @@ const PART_IDS: Array[StringName] = [
 	# Task 24's frames and Mimic (U86-U88, R37-R38).
 	&"turret_mount", &"gantry", &"hub_frame", &"mimic_module", &"exo_frame",
 ]
-const BODY_IDS: Array[StringName] = [&"cutter", &"dozer", &"corsair"]
+const BODY_IDS: Array[StringName] = [&"cutter", &"dozer", &"corsair", &"siege_dozer", &"war_cutter"]
 
 
 func test_all_ids_load() -> void:
@@ -85,7 +85,7 @@ func test_all_ids_load() -> void:
 	assert_eq(missing_bodies, [], "every slice body id has a def")
 	# The counts catch a def filed under an id these lists do not name.
 	assert_eq(catalog.parts.size(), PART_IDS.size(), "%d part defs on disk" % PART_IDS.size())
-	assert_eq(catalog.bodies.size(), 3, "3 body defs on disk")
+	assert_eq(catalog.bodies.size(), BODY_IDS.size(), "%d body defs on disk" % BODY_IDS.size())
 	_complete()
 
 
@@ -330,4 +330,19 @@ func test_sprites_keep_the_placeholder_pixels() -> void:
 				if (got.get_pixel(x, y).a > 0.5) != (want.get_pixel(x, y).a > 0.0):
 					off += 1
 		assert_eq(off, 0, "%s sprite is solid where its placeholder is" % def.id)
+	_complete()
+
+
+# An enemy hull is a stock body's art and outline with slots and numbers of its own.
+func test_enemy_hulls() -> void:
+	var catalog := ChCatalog.load_default()
+	var of := {&"siege_dozer": &"dozer", &"war_cutter": &"cutter"}
+	for id in catalog.bodies:
+		assert_eq(catalog.bodies[id].enemy_only, of.has(id), "%s: enemy_only" % id)
+	for id in of:
+		var hull: ChBodyDef = catalog.body(id)
+		var stock: ChBodyDef = catalog.body(of[id])
+		assert_eq(hull.outline, stock.outline, "%s keeps the outline" % id)
+		assert_eq(hull.texture, stock.texture, "%s keeps the art" % id)
+		assert_true(hull.slots != stock.slots, "%s has its own slots" % id)
 	_complete()

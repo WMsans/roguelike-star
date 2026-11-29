@@ -51,7 +51,7 @@ Success:
   - The 6 elites/bosses split into 4 elites and 2 bosses.
   - Weak archetypes fight 1–2, normal archetypes fight 4, 5, 7 and 8. Elites are drawn for fights 3, 6
     and 9, and a boss for fight 10. No archetype repeats within a run.
-  - An archetype is a name, a tier, one of the three bodies, a part pool themed on one or two builds,
+  - An archetype is a name, a tier, a body (the Corsair or an enemy-only hull of the Dozer or Cutter), a part pool themed on one or two builds,
     HP and a drive style.
   - The generator puts the pool's wheels on the body's lower slots and fills the rest from the pool.
     The rarity mix rises with the fight index (commons early, rares from the elites on). It is seeded

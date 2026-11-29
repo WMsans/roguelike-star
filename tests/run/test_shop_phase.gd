@@ -485,3 +485,11 @@ func test_resource_hp() -> void:
 	assert_eq(run.player_layout().max_hp, body.hp + 100, "and the fight sees it on top of the body's HP")
 	assert_true(not phase.pick(2), "once, since it commits the stage")
 	_complete()
+
+
+func test_the_shop_never_sells_an_enemy_hull() -> void:
+	var phase := ChShopPhase.new(ChRun.start(7, ChCatalog.load_default()), ChCatalog.load_default())
+	var ids: Array = phase._pool(&"body").map(func(def): return def.id)
+	ids.sort_custom(func(a, b): return String(a) < String(b))
+	assert_eq(ids, [&"corsair", &"cutter", &"dozer"], "the three stock bodies")
+	_complete()

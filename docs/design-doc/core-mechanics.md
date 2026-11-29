@@ -293,6 +293,9 @@ Each theme can appear as a shop or as a pack:
 - There are 19 archetypes: 3 weak (fights 1–2), 10 normal (4, 5, 7, 8), 4 elites (3, 6, 9) and 2
   bosses (10). Each has a body, a weighted part pool themed on one or two builds, an HP and a drive
   style. A run draws its 10 opponents from its seed, and none repeats.
+- Enemies drive the Corsair or one of two hulls of their own, which the shop never sells: the Siege
+  Dozer (a Dozer with its guns low enough to hit a low hull) and the War Cutter (a heavy Cutter with
+  four part slots). They keep the stock art and outline; slots, mass and energy are their own.
 - The rarity mix of an enemy's parts, percent common / uncommon / rare by fight:
 
   | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |

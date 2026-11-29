@@ -88,6 +88,27 @@ func test_charge_driver_points_at_the_enemy() -> void:
 	assert_eq(ChBalanceDrivers.charge_toward(50.0, 10.0), -1.0)
 	_complete()
 
+func test_approach_holds_whatever_the_body_style() -> void:
+	# A brawling Corsair keeps ramming; a player that approaches stops at its weapon's range.
+	assert_true(ChBalanceDrivers.POLICIES.has("approach"), "a policy")
+	var asked := []
+	var driver := ChBalanceDrivers.make("approach")
+	driver.call(FakeBattle.new(asked), 0)
+	assert_eq(asked, [&"approach"], "its own style, not the body's")
+	assert_eq(ChEnemyAI.decide(0.0, 40.0, 50.0, 10.0, 10.0, &"approach"), 0.0, "in range: hold")
+	assert_eq(ChEnemyAI.decide(0.0, 90.0, 50.0, 10.0, 10.0, &"approach"), 1.0, "out of range: close")
+	_complete()
+
+
+class FakeBattle extends RefCounted:
+	var asked: Array
+	func _init(into: Array) -> void:
+		asked = into
+	func ai_drive(_side: int, style: StringName = &"") -> float:
+		asked.append(style)
+		return 0.0
+
+
 func test_parts_on_a_layout_side_are_an_error() -> void:
 	# A layout side has its parts already; parts given beside it would be silently dropped.
 	var out := ChBalanceScenario.parse({"name": "s", "player": _side(),

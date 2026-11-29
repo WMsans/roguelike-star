@@ -261,7 +261,8 @@ func _pool(theme: StringName) -> Array:
 	if theme == &"body":
 		var bodies: Array = []
 		for id in catalog.bodies:
-			bodies.append(catalog.bodies[id])
+			if not catalog.bodies[id].enemy_only:
+				bodies.append(catalog.bodies[id])
 		return bodies
 	if theme == &"passive" or theme == &"triggered":
 		# The two mode themes: a passive is the mode, and triggered is every other mode, wheels
