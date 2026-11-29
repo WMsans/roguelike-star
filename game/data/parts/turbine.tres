@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_classes=1 load_steps=3 format=3]
+[gd_resource type="Resource" script_classes=1 load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://game/data/ch_part_def.gd" id="1_part"]
 [ext_resource type="Script" path="res://game/battle/behaviours/parts/turbine.gd" id="2_beh"]
+[ext_resource type="Texture2D" path="res://textures/sprites/turbine.png" id="tex_sprite"]
 
 [resource]
 script = ExtResource("1_part")
@@ -21,3 +22,4 @@ proximity_range = 0.0
 reach = 0.0
 size = Vector2i(6,6)
 color = Color(0.65,0.8,0.85, 1)
+texture = ExtResource("tex_sprite")

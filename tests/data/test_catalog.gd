@@ -315,13 +315,13 @@ func test_sprites_keep_the_placeholder_pixels() -> void:
 		var want: Image
 		if def is ChBodyDef:
 			want = ChTextures.polygon(def.outline, def.size, Color.BLACK).get_image()
-		elif def.id == &"roller":
+		elif def.is_wheel():
 			want = ChTextures.disc(def.size.x, Color.BLACK).get_image()
 		else:
 			want = ChTextures.box(def.size.x, def.size.y, Color.BLACK).get_image()
 		var got: Image = def.texture.get_image()
 		# A hand sprite's art has a transparent background; its body collides as ChTextures.solid(art).
-		if def is ChPartDef and def.id != &"roller":
+		if def is ChPartDef and not def.is_wheel():
 			got = ChTextures.solid(got).get_image()
 		assert_eq(got.get_size(), want.get_size(), "%s sprite is its def's size" % def.id)
 		var off := 0
@@ -333,7 +333,7 @@ func test_sprites_keep_the_placeholder_pixels() -> void:
 	_complete()
 
 
-# An enemy hull is a stock body's art and outline with slots and numbers of its own.
+# An enemy hull keeps its stock body's outline, with its own art, slots, and numbers.
 func test_enemy_hulls() -> void:
 	var catalog := ChCatalog.load_default()
 	var of := {&"siege_dozer": &"dozer", &"war_cutter": &"cutter"}
@@ -343,6 +343,6 @@ func test_enemy_hulls() -> void:
 		var hull: ChBodyDef = catalog.body(id)
 		var stock: ChBodyDef = catalog.body(of[id])
 		assert_eq(hull.outline, stock.outline, "%s keeps the outline" % id)
-		assert_eq(hull.texture, stock.texture, "%s keeps the art" % id)
+		assert_true(hull.texture != null and hull.texture != stock.texture, "%s has its own art" % id)
 		assert_true(hull.slots != stock.slots, "%s has its own slots" % id)
 	_complete()
