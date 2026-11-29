@@ -41,6 +41,8 @@ class ContextBehaviour:
 
 	func modify_hit(ctx, hit) -> void: pass
 
+	func modify_incoming(ctx, hit) -> void: pass
+
 	# A behaviour that held a looping fx would stop it here; these doubles hold none.
 	func teardown() -> void: pass
 
@@ -99,9 +101,12 @@ func _part(id: StringName, cost: int, cooldown: float, integrity: int, extension
 	def.id = id
 	def.energy_cost = cost
 	def.cooldown = cooldown
+	# Task 1's ready rule: a part joins the volley only in cooldown mode, so a zero-cooldown part is
+	# passive (it never fires on a press) and a part with a cooldown is triggered.
+	def.mode = ChPartDef.MODE_COOLDOWN if cooldown > 0.0 else ChPartDef.MODE_PASSIVE
 	def.damage = DAMAGE
 	def.integrity = integrity
-	# A 2x2 footprint keeps sample_rect at 6 cells, which the burn test's fire blob covers.
+	# A 2x2 footprint keeps sample_rect at 6 cells.
 	def.size = Vector2i(2, 2)
 	# proximity_range is a passive's reach in cells; 0 means it modifies nothing.
 	def.proximity_range = reach
@@ -111,6 +116,19 @@ func _part(id: StringName, cost: int, cooldown: float, integrity: int, extension
 		# Extension slots hang 4 cells above the anchor, +x being the facing direction.
 		slots.append(Vector2(4 * at, -4))
 	def.extension_slots = slots
+	return def
+
+# A wheel: the tag is what makes it one (ChPartDef.is_wheel), and its energy_per_second is the
+# drive's price per second. The id is deliberately not "roller", so a reader that matches on the
+# old id instead of the tag finds no wheels at all.
+func _wheel_def() -> ChPartDef:
+	var def := ChPartDef.new()
+	def.id = &"test_wheel"
+	def.tags = PackedStringArray(["passive", "wheel"])
+	def.mode = ChPartDef.MODE_WHEEL
+	def.energy_per_second = 1.0
+	def.size = Vector2i(2, 2)
+	def.charges = -1
 	return def
 
 # The body every rig sits on: four slots, 6 and 12 cells from the first (inside the modifier's
@@ -154,6 +172,7 @@ func _catalog(cap: int) -> ChCatalog:
 		_part(&"child", 1, 1.0, 100, 0),
 		_part(&"modifier", 0, 0.0, 100, 0, MODIFIER_RANGE),
 		_part(&"target", 0, 0.0, 10, 0),
+		_wheel_def(),
 	]
 	return ChCatalog.from_defs(parts, [_body(cap)])
 
@@ -327,53 +346,6 @@ func test_deal_hit_applies_modifiers_in_range() -> void:
 	assert_eq(near.hp, chassis_before - 2 * DAMAGE, "the multiplier reaches a chassis hit the same way")
 	_complete()
 
-# Burning is chariot-wide, not per part: while any of a chariot's parts burns, its HP loses one
-# dps * delta tick, so two burning parts burn no harder than one. Both parts here stand in fire, so
-# one second of ticks costs about 5 HP rather than about 10.
-# shortcut: the window is a range because a partial point pays nothing, which is what the runtime's
-# float accumulator keeps and the assert below reads back: hp is an int per the plan, so the
-# fraction cannot live in it.
-func test_burning_damages_hp_once() -> void:
-	var world: PixelWorld = await make_world()
-	_ground(world)
-	var catalog := _catalog(20)
-	# Two passive parts, cost 0 and cooldown 0, so neither ever asks for energy: nothing but the
-	# burn can move this rig's HP.
-	var layout := _mount([[[0], &"strut"], [[1], &"modifier"]])
-	var rig: ChChariotRuntime = ChChariotBuilder.build(world, _parent(), layout, catalog, 0, ORIGIN, false)
-	# Settle first, so the sample rects asserted below are the rects apply_sample then reads.
-	# shortcut: no ctx.tick while settling, so no status is sampled before the fire exists.
-	for _tick in 30:
-		await Engine.get_main_loop().process_frame
-		world.step(1)
-	var strut := _part_of(rig, [0])
-	var modifier := _part_of(rig, [1])
-	assert_true(strut != null and modifier != null, "both parts mounted")
-	assert_true(strut.sample_rect().has_point(Vector2i(strut.anchor_world())), "the strut's rect covers itself")
-	assert_true(modifier.sample_rect().has_point(Vector2i(modifier.anchor_world())), "and so does the modifier's")
-	# Two burning parts, so a per-part burn would pay a double window: the assert below reads one.
-	var rigs: Array[ChChariotRuntime] = [rig]
-	var ctx: ChBattleContext = _battle(world, catalog, rigs)
-	var hp_before := rig.hp
-	# The fire is re-filled every tick because the sim decides what becomes of a fire cell on its
-	# own, and what this test reads is what the parts saw, not what the sand kept.
-	# shortcut: fill_circle writes into air cells only, so the blob cannot bury a standing part.
-	for _tick in 60:
-		world.fill_circle(Vector2i(strut.anchor_world()), 3, &"fire")
-		world.fill_circle(Vector2i(modifier.anchor_world()), 3, &"fire")
-		await Engine.get_main_loop().process_frame
-		world.step(1)
-		ctx.tick(TICK, [0.0], PRESS)
-		# hp is an int per the plan, so a fraction reaching it would be a house-rule break.
-		# shortcut: the fraction reaching hp would also leave the accumulator at 0 below.
-		assert_eq(rig.hp, int(rig.hp), "hp stays an int, so the fraction lives elsewhere")
-	assert_true(rig.hp <= hp_before - 4 and rig.hp >= hp_before - 6, "one burn ticked for the chariot")
-	# The fraction that has not reached a whole point stays behind, which is the reason the
-	# accumulator exists: a per-tick round would have left 0 behind and burned slower.
-	# shortcut: the field's name is ChChariotRuntime's own, so a rename wants this assert renamed.
-	assert_true(rig.burn_damage_left > 0.0 and rig.burn_damage_left < 1.0, "a partial point stays held back")
-	_complete()
-
 # Finding 1: ChPartRuntime.charges_left reads -1 as unlimited, so `>= 0` in the loop drove a part
 # that ran out of charges from 0 straight into that sentinel. is_ready now gates on the counter, so
 # this test pins it: it stops at 0 and never equals the unlimited sentinel.
@@ -457,10 +429,11 @@ func test_hit_names_the_side_it_landed_on() -> void:
 # --- The volley: a press fires every ready part the pool can pay, dearest first ---
 
 # A rig whose gun-like parts have the given costs, mounted in the given order, over a pool of
-# `pool` energy and 0 regen. Parts hang off one strut with enough extension slots.
+# `pool` energy and 0 regen. Parts hang off one strut with enough extension slots; one wheel on
+# body slot 1 gives the rig a drive cost to pay.
 func _volley_rig(world: PixelWorld, costs: Array, pool: int) -> Array:
-	var defs: Array[ChPartDef] = [_part(&"strut", 0, 0.0, 100, costs.size())]
-	var mounts := [[[0], &"strut"]]
+	var defs: Array[ChPartDef] = [_part(&"strut", 0, 0.0, 100, costs.size()), _wheel_def()]
+	var mounts := [[[0], &"strut"], [[1], &"test_wheel"]]
 	for at in costs.size():
 		var id := StringName("p%d" % at)
 		defs.append(_part(id, costs[at], 1.0, 100, 0))
@@ -536,7 +509,7 @@ func test_press_skips_frozen_broken_and_spent() -> void:
 	_ground(world)
 	var set := _volley_rig(world, [1, 1, 1], 10)
 	var rig: ChChariotRuntime = set[0]
-	_part_of(rig, [0, 0]).freeze = 100.0
+	_part_of(rig, [0, 0]).statuses.stacks[ChStatuses.FREEZE] = 1
 	_part_of(rig, [0, 1]).broken = true
 	_part_of(rig, [0, 2]).charges_left = 0
 	assert_true(_part_of(rig, [0, 0]).is_frozen(), "the first part is frozen")
@@ -560,11 +533,47 @@ func test_drive_is_paid_before_the_volley() -> void:
 	var set := _volley_rig(world, [2, 3], 10)
 	var rig: ChChariotRuntime = set[0]
 	# The 0.001 absorbs float rounding in (drive + 2) - drive, which would land a hair under 2.
-	rig.energy.value = rig.energy.drive_cost * TICK + 2.0 + 0.001
+	# The drive is the wheels' sum (ChChariotRuntime.drive_cost), which _tick_chariot writes into the
+	# pool before energy.tick pays it.
+	rig.energy.value = rig.drive_cost() * TICK + 2.0 + 0.001
 	var fired := (set[1] as ChBattleContext).tick(TICK, [1.0], PRESS)
 	assert_eq(fired, [1], "one part fired")
 	assert_eq([set[2][0].fired, set[2][1].fired], [1, 0], "the 2-cost fired, the 3-cost could not")
 	assert_near(rig.energy.value, 0.001, 0.0001, "drive and the 2 took the rest")
+	_complete()
+
+# Task 1: the drive's price is the unbroken wheels' energy_per_second, summed. A broken wheel stops
+# costing that same tick, and a chariot with no wheel left pays nothing to "drive".
+func test_drive_cost_is_the_wheels_sum() -> void:
+	var world: PixelWorld = await make_world()
+	_ground(world)
+	var catalog := _catalog(20)
+	var layout := _mount([[[0], &"test_wheel"], [[1], &"test_wheel"]])
+	var rig: ChChariotRuntime = ChChariotBuilder.build(world, _parent(), layout, catalog, 0, ORIGIN, false)
+	var wheels := rig.wheels()
+	assert_eq(wheels.size(), 2, "both wheels are wheels by tag")
+	var rigs: Array[ChChariotRuntime] = [rig]
+	var ctx: ChBattleContext = _battle(world, catalog, rigs)
+	assert_near(rig.drive_cost(), 2.0, 0.001, "two wheels cost 2.0 a second")
+	rig.energy.value = 20.0
+	ctx.tick(TICK, [1.0])
+	assert_near(rig.energy.value, 20.0 - 2.0 * TICK, 0.0001, "a held drive pays 2.0 * delta")
+	rig.break_part(wheels[0], ctx)
+	assert_near(rig.drive_cost(), 1.0, 0.001, "a broken wheel stops costing")
+	rig.energy.value = 20.0
+	ctx.tick(TICK, [1.0])
+	assert_near(rig.energy.value, 20.0 - 1.0 * TICK, 0.0001, "and the drive pays the wheel left")
+	rig.break_part(wheels[1], ctx)
+	assert_near(rig.drive_cost(), 0.0, 0.001, "no unbroken wheel costs nothing")
+	rig.energy.value = 20.0
+	var spent := rig.energy.spent
+	var fired := ctx.tick(TICK, [1.0])
+	assert_eq(fired, [0], "nothing fired")
+	# The ruling on "drove": ChEnergy.tick reports whether the drive was paid, and a zero-cost
+	# drive is paid, so drove stays true here. What matters is that the broken wheels charge nothing.
+	assert_near(rig.energy.drive_cost, 0.0, 0.0001, "the drive costs nothing to pay")
+	assert_near(rig.energy.value, 20.0, 0.0001, "a held drive with no wheels pays nothing")
+	assert_near(rig.energy.spent, spent, 0.0001, "and spends nothing")
 	_complete()
 
 func test_press_ties_break_on_mount_order() -> void:

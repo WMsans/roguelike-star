@@ -4,33 +4,48 @@ class_name ChEnemyAI extends RefCounted
 # This only answers -1/0/1; ChBattleContext.tick pays it through ChEnergy exactly as it pays the
 # player's own input, which is what makes the enemy "pay the same energy rules".
 
-# The range the driver closes comes from reach(): ChPartDef has no reach field, so a weapon's
-# proximity_range doubles as its reach in cells — ChBehaviour._reach_box measures exactly that (the
-# Mace's 6, the Chainsaw's 14, the Ring of Fire's 24) — so the driver reads the same number the
-# swing uses. The Corsair Harpoon owns no proximity_range: its behaviour raycasts its own 120-cell
-# line, so the range is named here and, per the brief, counted only while that part can really fire.
-# shortcut: HARPOON_RANGE repeats ch_harpoon.gd's own const because a script's private const is not
-# readable from outside; upgrade to a reach field on ChPartDef once these two need to agree again.
-# A weapon whose reach is the flight of a shot (Rocket, Firebolt, Flamethrower, Hearth) owns no
-# range at all: driving does not shorten a shot, so it never pulls the driver in.
-const HARPOON_RANGE := 120.0  # cells; matches ch_harpoon.gd's RANGE
-const HARPOON_ID := &"corsair_harpoon"  # one part type, the builder's WHEEL_ID rule being the twin
+# The range the driver closes comes from reach(): ChPartDef.reach is a weapon's reach in cells,
+# measured from the part's own edge along its facing, which is exactly what ChBehaviour._reach_box
+# measures. proximity_range is the proximity-chain range and never a weapon's reach.
 
-static func reach(chariot: ChChariotRuntime) -> float:
+# Cells a projectile weapon (no reach of its own) is driven to: inside the 60 cells a lob from the nose
+# flies (speed 60, gravity 60, 45 degrees). A lob from further back on the hull falls that much shorter.
+const SHOT_RANGE := 50.0
+# Seconds of its own speed a chariot rolls on once its motors are off.
+const COAST_SECONDS := 0.5
+
+# How far behind the hull's nose a part's leading edge sits: the cells of its reach the hull hides.
+static func front_gap(part: ChPartRuntime, hull_x: float, half_width: float) -> float:
+	var along := (part.anchor_world().x - hull_x) * part.facing().x
+	return maxf(0.0, half_width - along - 0.5 * part.def.size.x)
+
+static func reach(chariot: ChChariotRuntime, hull_x := NAN, half_width := 0.0) -> float:
+	# With the hull's place given, a part's reach counts from the nose rather than from its own edge.
 	# The shortest reach the chariot can bring to bear; INF when it carries no weapon that has one,
-	# which leaves decide holding still rather than charging in.
+	# which leaves decide holding still rather than charging in. A broken part is out of the fight, a
+	# passive (mode passive or wheel) brings nothing to bear, and a cooldown part with no charges
+	# left cannot fire.
 	var best := INF
 	for part in chariot.parts:
 		var def: ChPartDef = part.def
-		if def == null or def.damage <= 0 or def.cooldown <= 0.0 or part.broken:
-			# Nothing to pay, or a passive (cooldown 0: Freeze Charge, Ember Battery): a passive
-			# holds no weapon, so it brings nothing to bear. A broken part is out of the fight.
+		if def == null or part.broken:
 			continue
-		if def.id == HARPOON_ID:
-			if part.is_ready():
-				best = minf(best, HARPOON_RANGE)
-		elif def.proximity_range > 0.0:
-			best = minf(best, def.proximity_range)
+		# A weapon that only freezes (U12) still has to be brought to bear; a Fan is no weapon.
+		var cells := def.reach if def.damage > 0 or def.tags.has("weapon") else 0.0
+		var shot := false
+		if cells <= 0.0 and def.mode == ChPartDef.MODE_COOLDOWN and def.tags.has("weapon"):
+			cells = SHOT_RANGE
+			shot = true
+		if cells <= 0.0:
+			continue
+		if def.mode != ChPartDef.MODE_COOLDOWN and def.mode != ChPartDef.MODE_MELEE \
+				and def.mode != ChPartDef.MODE_BEAM:
+			continue
+		if def.mode == ChPartDef.MODE_COOLDOWN and part.charges_left == 0:
+			continue
+		if not shot and not is_nan(hull_x):
+			cells = maxf(0.0, cells - front_gap(part, hull_x, half_width))
+		best = minf(best, cells)
 	return best
 
 # cells; how far the kiter's rest band reaches below its hold, and how far outside hull contact its
@@ -44,7 +59,7 @@ const KITE_MARGIN := 4.0
 
 static func decide(self_x: float, target_x: float, preferred_range: float,
 		own_half_width: float = 0.0, target_half_width: float = 0.0,
-		style: StringName = &"") -> float:
+		style: StringName = &"", coast: float = 0.0) -> float:
 	# Chassis-centre to chassis-centre, in cells: -1 drives left, 1 drives right, 0 holds.
 	# ChBattleContext.tick pays whichever of the three ChEnergy can afford, so an unaffordable drive
 	# is simply ignored.
@@ -70,7 +85,8 @@ static func decide(self_x: float, target_x: float, preferred_range: float,
 		if absf(dx) < maxf(hold - KITE_BACKOFF, own_half_width + target_half_width + KITE_MARGIN):
 			return -signf(dx)
 		return signf(dx) if absf(dx) > hold else 0.0
-	if absf(dx) <= hold:
+	# The motors stop where the roll that is left ends at the hold.
+	if absf(dx) <= hold + coast:
 		return 0.0
 	return -1.0 if dx < 0.0 else 1.0
 
@@ -88,19 +104,46 @@ static func should_press(chariot: ChChariotRuntime, target_x: float, target_half
 	# so measuring from the part already covers the attacker's half-width; only the target's half is
 	# added, since its hull edge is what the swing has to touch.
 	var cost := 0
+	var any_ready := false
 	var in_reach := false
 	for part in chariot.parts:
 		if not part.is_ready():
 			continue
-		cost += part.def.energy_cost
-		var range_cells := HARPOON_RANGE if part.def.id == HARPOON_ID else part.def.proximity_range
-		var dx := target_x - part.anchor_world().x
+		any_ready = true
+		cost += part.cost
+		var range_cells := part.def.reach
+		# Measure from the part's edge (anchor + facing x half its length) and count only targets
+		# on the facing side, as ChBehaviour._reach_box does.
+		var edge := part.anchor_world() + part.facing() * (0.5 * part.def.size.x)
+		var along := (target_x - edge.x) * part.facing().x
 		if range_cells > 0.0:
-			in_reach = in_reach or absf(dx) <= range_cells + target_half
+			in_reach = in_reach or (along >= 0.0 and along <= range_cells + target_half)
 		else:
-			# A ranged part's shot flies where its slot faces, so facing the target is its reach.
-			in_reach = in_reach or signf(part.facing().x) == signf(dx)
-	if cost == 0:
+			in_reach = in_reach or along >= 0.0
+	if not any_ready:  # not the cost: a volley can be free (Juggernaut)
 		return false
 	var pool := chariot.energy
 	return pool.value >= pool.cap or (in_reach and pool.value >= PRESS_SHARE * cost)
+
+# The held button's share: a continuous part pays energy_per_second for every frame it runs, so the
+# pool has to cover a share of that rate before the enemy holds. Half a second of the running parts'
+# rate is enough for the hold to keep paying rather than start and starve.
+const HOLD_SHARE := 0.5
+
+static func should_hold(chariot: ChChariotRuntime, target_x: float, target_half: float) -> bool:
+	# Hold when a part the button would run has the target in reach and the pool holds HOLD_SHARE of
+	# the drain the hold commits to. Reach is measured from the part's own position, as should_press
+	# measures it, so the attacker's half-width is already covered. The drain is every can_run() part,
+	# reach or no reach, because the continuous step pays them all, dearest first: pricing only the
+	# in-reach ones would commit the pool to a hold it cannot afford and starve the in-reach runner.
+	var per_second := 0.0
+	var in_reach := false
+	for part in chariot.parts:
+		if not part.can_run():
+			continue
+		var edge := part.anchor_world() + part.facing() * (0.5 * part.def.size.x)
+		var along := (target_x - edge.x) * part.facing().x
+		if along >= 0.0 and along <= part.def.reach + target_half:
+			in_reach = true
+		per_second += part.rate
+	return in_reach and chariot.energy.value >= HOLD_SHARE * per_second

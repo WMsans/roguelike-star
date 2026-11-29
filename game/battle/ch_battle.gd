@@ -53,6 +53,7 @@ var ai: ChEnemyAI = null  # the enemy's drive decision
 var camera: Camera2D = null
 var pcam: PhantomCamera2D = null  # the live shot: the host under $Camera drives it from here
 var hud: ChBattleHud = null  # the HUD itself, a Control under the $HUD CanvasLayer
+var badges: Node2D = null  # status stack numbers, in screen pixels on the HUD layer
 var marks: Node2D = null  # the per-part markers, drawn in the world layer
 var feedback: ChBattleFeedback = null  # the bus listener that turns this fight's events into beats
 var outcome := &""  # what this fight decided, once _step names it; "" while neither hull is dead
@@ -72,6 +73,11 @@ var _fire_held := false  # the fire key's state at the previous fight tick: _pla
 # edge for side 0 and ChEnemyAI.should_press for side 1. A headless run has no keys, so tests and the
 # balance runner press the player through here.
 var pressers: Array = [Callable(), Callable()]
+# CONTRACT: the same shape for the button held down: a valid `func(battle: ChBattle, side) -> bool`
+# replaces that side's held state (true = the button was down this tick). A press is an edge, a hold is
+# the state itself: a press fires the volley once, a hold runs the melee and beam parts. The defaults
+# are the fire key for side 0 and ChEnemyAI.should_hold for side 1.
+var holders: Array = [Callable(), Callable()]
 
 
 func _init() -> void:
@@ -128,6 +134,9 @@ func _build_hud() -> void:
 	# hulls added later would bury them; no body or node under game/ sets z_index, so MARKER_Z clears them.
 	marks.z_index = MARKER_Z
 	marks.draw.connect(_draw_markers)
+	badges = Node2D.new()
+	badges.draw.connect(_draw_badges)
+	$HUD.add_child(badges)
 
 
 func start(player_layout: ChChariotLayout, enemy_layout: ChChariotLayout,
@@ -185,13 +194,12 @@ func start(player_layout: ChChariotLayout, enemy_layout: ChChariotLayout,
 	ctx.bus.rng.seed = seed
 	var rigs: Array[ChChariotRuntime] = [player, enemy]
 	ctx.chariots = rigs
+	for rect: Rect2i in spawn["batteries"]:
+		ctx.sparks.add_battery(ctx, rect)
 	ai = ChEnemyAI.new()
-	for rig in rigs:
-		for part in rig.parts:
-			# The setup call Tasks 12-14 wait for: it is where a behaviour subscribes, so without
-			# it a subscribing part (Rocket's Ignition, Ember Battery) is dead in a real fight.
-			if part.behaviour != null:
-				part.behaviour.setup(ctx)
+	# setup_all is the single place every behaviour gets setup (Mimic and the bench hook in
+	# later tasks), so ChBattle no longer loops over parts itself.
+	ctx.setup_all()
 	# The bus's events, played: one listener key for the seven types, held here so the fight keeps it.
 	feedback = ChBattleFeedback.new(ctx, hud)
 	feedback.subscribe()
@@ -322,7 +330,12 @@ func _step(delta: float) -> void:
 	var presses: Array = [
 		pressers[0].call(self, 0) if pressers[0].is_valid() else _player_press(),
 		pressers[1].call(self, 1) if pressers[1].is_valid() else ai_press(1)]
-	var fired := ctx.tick(delta, drives, presses)
+	# The holds are read after the presses in the same tick, so both see the same key state: no frame
+	# runs between them, and _player_press's `_fire_held` only remembers the previous tick.
+	var holds: Array = [
+		holders[0].call(self, 0) if holders[0].is_valid() else _player_hold(),
+		holders[1].call(self, 1) if holders[1].is_valid() else ai_hold(1)]
+	var fired := ctx.tick(delta, drives, presses, holds)
 	# A press that fired nothing is a dud: the hull flinches, so the button always answers. Feedback
 	# is visual only, so a hull without a visual (a fake rig, a freed body) just skips it.
 	if presses[0] and fired[0] == 0 and player.chassis_visual != null \
@@ -343,8 +356,10 @@ func _step(delta: float) -> void:
 
 
 func _show_ready() -> void:
-	# Lights the outline of every part a press would fire right now (is_ready), and hides it again
-	# once the press spends the part. Outline only, no fill tint and no count: the rim is the whole cue.
+	# Lights the outline of every part a press would fire right now (is_ready), and of every
+	# continuous part the held button could run (can_run, with the pool holding one frame of it);
+	# hides it again once the press spends the part or the pool cannot afford the hold. Outline only,
+	# no fill tint and no count: the rim is the whole cue.
 	# Run after ctx.tick so it shows the state the player is about to act on.
 	# The builder does not flip a Visual for a flipped slot (the art is mirrored by its anchor
 	# only), so the outline, which is the same shape, needs no flip either.
@@ -353,7 +368,8 @@ func _show_ready() -> void:
 		for part in chariot.parts:
 			if part.outline == null or not is_instance_valid(part.outline):
 				continue
-			var ready: bool = part.is_ready()
+			var ready: bool = part.is_ready() \
+				or (part.can_run() and chariot.energy.value >= part.def.energy_per_second * (1.0 / 60.0))
 			part.outline.visible = ready
 			if ready:
 				part.outline.modulate = Color(READY_GLOW.r * pulse, READY_GLOW.g * pulse, READY_GLOW.b * pulse, 1.0)
@@ -362,11 +378,14 @@ func _show_ready() -> void:
 func ai_drive(side: int, style: StringName = &"") -> float:
 	# ChEnemyAI's decision for either side, toward the other chariot: side 1 is the enemy's own drive,
 	# and side 0 lets a headless run drive the player by the same rule. A non-empty style overrides
-	# the body's drive_style (the balance runner's kite and brawl policies).
+	# the chariot's own (ChChariotRuntime.style) (the balance runner's kite and brawl policies).
 	var me := player if side == 0 else enemy
 	var other := enemy if side == 0 else player
-	return ai.decide(me.chassis.global_position.x, other.chassis.global_position.x,
-		ai.reach(me), _half_width(me), _half_width(other), style if style != &"" else me.body_def.drive_style)
+	var at := me.chassis.global_position.x
+	var to := other.chassis.global_position.x
+	var closing := maxf(0.0, me.chassis.linear_velocity.x * signf(to - at))
+	return ai.decide(at, to, ai.reach(me, at, _half_width(me)), _half_width(me), _half_width(other),
+		style if style != &"" else me.style(), closing * ChEnemyAI.COAST_SECONDS)
 
 
 func ai_press(side: int) -> bool:
@@ -374,6 +393,13 @@ func ai_press(side: int) -> bool:
 	var me := player if side == 0 else enemy
 	var other := enemy if side == 0 else player
 	return ChEnemyAI.should_press(me, other.chassis.global_position.x, _half_width(other))
+
+
+func ai_hold(side: int) -> bool:
+	# ChEnemyAI's hold decision for either side, toward the other chariot (see ai_drive).
+	var me := player if side == 0 else enemy
+	var other := enemy if side == 0 else player
+	return ChEnemyAI.should_hold(me, other.chassis.global_position.x, _half_width(other))
 
 
 func _player_press() -> bool:
@@ -388,6 +414,13 @@ func _player_press() -> bool:
 	return edge
 
 
+func _player_hold() -> bool:
+	# The held state itself, not the edge: holding Space runs the continuous parts. It reads the same
+	# physical key as _player_press, and both are read before ctx.tick on one tick, so the two agree
+	# even though the press has already updated _fire_held (which only the next tick reads).
+	return Input.is_action_pressed(&"fire")
+
+
 func _player_drive() -> float:
 	# The held direction, -1/0/1: ui_left/ui_right plus the A/D keys _add_input_actions put in.
 	var left := -1.0 if Input.is_action_pressed(&"ui_left") else 0.0
@@ -398,6 +431,7 @@ func _hud_tick() -> void:
 	# The HUD reads the fight's numbers, then the markers redraw over the parts they mark.
 	hud.show_state(player, enemy, ctx.volley_cost(player))
 	marks.queue_redraw()
+	badges.queue_redraw()
 
 
 func _camera_at() -> void:
@@ -476,7 +510,7 @@ func _half_width(chariot: ChChariotRuntime) -> float:
 static func hull_box(chariot: ChChariotRuntime) -> Rect2:
 	# The chassis box in arena cells, the same reading ChBehaviour's _hull_box takes.
 	var size := Vector2(maxi(1, chariot.body_def.size.x), maxi(1, chariot.body_def.size.y))
-	return Rect2(chariot.chassis.global_position - size * 0.5, size)
+	return Rect2(chariot.anchor_world() - size * 0.5, size)
 
 
 func _draw_markers() -> void:
@@ -494,17 +528,36 @@ func _draw_markers() -> void:
 			if part.body == null or not is_instance_valid(part.body):
 				# A part whose body left the world has no place to mark.
 				continue
-			if not (part.broken or part.burning or part.is_frozen()):
-				continue
 			var size := Vector2(maxi(1, part.def.size.x), maxi(1, part.def.size.y))
 			var at: Vector2 = onto * part.anchor_world()
 			var box := Rect2(at - size * 0.5, size)
-			if part.is_frozen():
-				marks.draw_rect(box, Color(0.2, 0.4, 1.0, 0.4), true)  # blue tint
-			if part.burning:
-				marks.draw_rect(box, Color(1.0, 0.15, 0.1), false)  # red outline
-			if part.broken:
-				# An X: the wreck is out of the fight, and its body is still lying in the sand.
-				marks.draw_line(box.position, box.end, Color(1.0, 1.0, 1.0))
-				marks.draw_line(Vector2(box.position.x, box.end.y), Vector2(box.end.x, box.position.y),
-					Color(1.0, 1.0, 1.0))
+			if not part.broken:
+				continue
+			# An X: the wreck is out of the fight, and its body is still lying in the sand.
+			marks.draw_line(box.position, box.end, Color(1.0, 1.0, 1.0))
+			marks.draw_line(Vector2(box.position.x, box.end.y), Vector2(box.end.x, box.position.y),
+				Color(1.0, 1.0, 1.0))
+
+
+func _draw_badges() -> void:
+	# Stack numbers in screen pixels: each holder's world box goes through the world's canvas transform,
+	# so the pixel font keeps its crisp size at every zoom.
+	if badges == null or world == null:
+		return
+	var t := world.get_global_transform_with_canvas()
+	var k := t.get_scale().abs()
+	for rig in [player, enemy]:
+		if rig == null or not _alive(rig):
+			continue
+		var hull := hull_box(rig)
+		var top := (t * hull.position).y
+		for part in rig.parts:
+			if part.def == null or part.broken or part.body == null or not is_instance_valid(part.body):
+				continue
+			var size := Vector2(maxi(1, part.def.size.x), maxi(1, part.def.size.y))
+			var box := Rect2(t * (part.anchor_world() - size * 0.5), size * k)
+			top = minf(top, box.position.y)
+			if part.statuses.any():
+				ChStatusBadge.draw(badges, part.statuses, box.get_center().x, ChStatusBadge.part_baseline(box))
+		if rig.statuses.any():
+			ChStatusBadge.draw(badges, rig.statuses, (t * hull.get_center()).x, ChStatusBadge.hull_baseline(top))

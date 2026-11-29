@@ -15,10 +15,10 @@ const JOIN_WAIT_FRAMES := 240
 const STRUT_FRAMES := 180  # frames the strut-pair rig is given to settle
 const STRUT_WINDOW := 30  # the frames the chassis rotation is measured over
 const STRUT_MOUNTS: Array = [
-	[[0], &"wheel"], [[1], &"wheel"], [[2], &"strut"],
-	[[2, 0], &"cutter_chainsaw"], [[2, 1], &"flamethrower"]]
+	[[0], &"roller"], [[1], &"roller"], [[2], &"strut"],
+	[[2, 0], &"chainsaw"], [[2, 1], &"flamethrower"]]
 const STRUT_HINGED: Array = [[2], [2, 0], [2, 1]]  # that build's parts, the wheels excepted
-const DRIFT_SPLIT := 0.6  # cells off the layout anchor: a grouped rig's parts sit inside it, a group-0 rig's outside
+const DRIFT_SPLIT := 1.0  # cells off the layout anchor: a grouped rig's parts sit inside it, a group-0 rig's outside
 
 
 func _ground(world: PixelWorld) -> void:
@@ -58,7 +58,7 @@ func test_builds_bodies_and_joints() -> void:
 	# Dozer slots 0/1 are the two lowest (y = 15), so the wheels sit under the hull; slot 2 is (-9,-3)
 	# and the mace hangs off the strut's first extension slot, one body further out.
 	var layout: ChChariotLayout = _mount(&"dozer", [
-		[[0], &"wheel"], [[1], &"wheel"], [[2], &"strut"], [[2, 0], &"ice_cream_mace"]])
+		[[0], &"roller"], [[1], &"roller"], [[2], &"strut"], [[2, 0], &"ice_pick"]])
 	var runtime: ChChariotRuntime = ChChariotBuilder.build(
 		world, _parent(), layout, ChCatalog.load_default(), 0, ORIGIN, false)
 	assert_true(runtime != null, "the build returns a runtime")
@@ -95,7 +95,7 @@ func test_settles_on_ground() -> void:
 	var world: PixelWorld = await make_world()
 	_ground(world)
 	var runtime: ChChariotRuntime = ChChariotBuilder.build(
-		world, _parent(), _mount(&"dozer", [[[0], &"wheel"], [[1], &"wheel"]]), ChCatalog.load_default(), 0, ORIGIN, false)
+		world, _parent(), _mount(&"dozer", [[[0], &"roller"], [[1], &"roller"]]), ChCatalog.load_default(), 0, ORIGIN, false)
 	assert_true(runtime != null, "the build returns a runtime")
 	# One world.step per awaited frame: joining runs on the engine's internal physics tick, so a
 	# single step(120) call would tick an empty world before any body had joined.
@@ -116,7 +116,7 @@ func test_drive_moves_right() -> void:
 	var world: PixelWorld = await make_world()
 	_ground(world)
 	var runtime: ChChariotRuntime = ChChariotBuilder.build(
-		world, _parent(), _mount(&"dozer", [[[0], &"wheel"], [[1], &"wheel"]]), ChCatalog.load_default(), 0, ORIGIN, false)
+		world, _parent(), _mount(&"dozer", [[[0], &"roller"], [[1], &"roller"]]), ChCatalog.load_default(), 0, ORIGIN, false)
 	var start_x := runtime.chassis.global_position.x
 	for _tick in range(TICKS):
 		runtime.drive(1.0)
@@ -134,7 +134,7 @@ func test_wheelless_chariot_spawns_and_fires() -> void:
 	var world: PixelWorld = await make_world()
 	_ground(world)
 	var runtime: ChChariotRuntime = ChChariotBuilder.build(
-		world, _parent(), _mount(&"dozer", [[[2], &"ice_cream_mace"]]), ChCatalog.load_default(), 0, ORIGIN, false)
+		world, _parent(), _mount(&"dozer", [[[2], &"ice_pick"]]), ChCatalog.load_default(), 0, ORIGIN, false)
 	assert_eq(runtime.parts.size(), 1, "the mace is the only part")
 	assert_eq(runtime.wheels(), [], "nothing to motorise")
 	# The chassis and the part still joined the world, so the chariot stands in the arena.
@@ -167,6 +167,37 @@ func test_wheelless_chariot_spawns_and_fires() -> void:
 	_complete()
 
 
+func test_part_mass_reaches_the_physics() -> void:
+	# A part's def mass wins over the mass its art's pixels give, once the body has joined. The
+	# Chainsaw's 34x4 bar is 3.4x the area of its old 10x4 body: without the override that weight tips
+	# the Cutter nose-up and its shots fly over the enemy.
+	var world: PixelWorld = await make_world()
+	_ground(world)
+	var catalog := ChCatalog.load_default()
+	var runtime: ChChariotRuntime = ChChariotBuilder.build(world, _parent(),
+		_mount(&"cutter", [[[0], &"roller"], [[1], &"roller"], [[2], &"chainsaw"]]), catalog, 0,
+		ORIGIN, false)
+	var saw := _part_of(runtime, [2])
+	assert_true(saw != null, "the chainsaw mounted")
+	assert_true(saw.def != null and saw.def.mass > 0.0, "the chainsaw carries its own mass")
+	var joined := 0
+	while joined < JOIN_WAIT_FRAMES and saw.body.get_mass() <= 0.0:
+		await Engine.get_main_loop().process_frame
+		joined += 1
+	world.step(1)
+	var pixels: float = saw.body.get_mass()
+	assert_true(pixels > saw.def.mass + 1.0,
+		"its pixels alone are heavier than the def mass (%.1f vs %.1f)" % [pixels, saw.def.mass])
+	runtime.settle_mass()
+	assert_near(saw.body.get_mass(), saw.def.mass, 0.5, "settle_mass puts the def mass on the joined body")
+	# The same one-shot rule the chassis mass has: a mass set later is never put back.
+	saw.body.mass = 99.0
+	runtime.settle_mass()
+	assert_near(saw.body.get_mass(), 99.0, 0.5, "and a later mass stays, one-shot")
+	world.free()
+	_complete()
+
+
 func test_off_ground_wheel_drives_nothing() -> void:
 	# Review Focus 1's other half: a wheel mounted off the ground still builds and still gets its
 	# motor, so driving must leave the chariot where it stands.
@@ -175,7 +206,7 @@ func test_off_ground_wheel_drives_nothing() -> void:
 	# Dozer slot 4 is body-local (-6, -9): after the settle the chassis rests on the rock (centre y 151)
 	# and this wheel's 12-cell disc hangs with its bottom at 148.8, 11 cells clear of the floor.
 	var runtime: ChChariotRuntime = ChChariotBuilder.build(
-		world, _parent(), _mount(&"dozer", [[[4], &"wheel"]]), ChCatalog.load_default(), 0, ORIGIN, false)
+		world, _parent(), _mount(&"dozer", [[[4], &"roller"]]), ChCatalog.load_default(), 0, ORIGIN, false)
 	assert_true(runtime != null, "the build returns a runtime")
 	assert_eq(runtime.parts.size(), 1, "the hovering wheel is the only part")
 	var wheel := _part_of(runtime, [4])
@@ -218,18 +249,17 @@ func test_parts_have_real_sizes() -> void:
 	# at ChPartDef's 1x1 default samples and reaches from a footprint the part does not have.
 	var catalog := ChCatalog.load_default()
 	for pair in [
-		[&"ice_cream_mace", Vector2i(8, 4)],
-		[&"cutter_chainsaw", Vector2i(10, 4)],
+		[&"ice_pick", Vector2i(8, 3)],
+		[&"chainsaw", Vector2i(34, 4)],
 		[&"flamethrower", Vector2i(8, 4)],
-		[&"hearth", Vector2i(6, 6)],
-		[&"cutter_rocket", Vector2i(8, 3)],
-		[&"corsair_harpoon", Vector2i(10, 3)],
-		[&"ember_battery", Vector2i(5, 5)],
-		[&"firebolt_launcher", Vector2i(8, 4)],
-		[&"ring_of_fire", Vector2i(6, 6)],
-		[&"freeze_charge", Vector2i(4, 4)],
+		[&"igniter", Vector2i(4, 4)],
+		[&"rocket_pod", Vector2i(8, 3)],
+		[&"cannon", Vector2i(10, 4)],
+		[&"generator", Vector2i(5, 5)],
+		[&"molotov", Vector2i(4, 4)],
+		[&"frost_sprayer", Vector2i(6, 4)],
 		[&"strut", Vector2i(3, 8)],
-		[&"wheel", Vector2i(12, 12)],
+		[&"roller", Vector2i(12, 12)],
 	]:
 		var def: ChPartDef = catalog.part(pair[0])
 		assert_true(def != null, "%s loads from res://game/data/parts" % [String(pair[0])])
@@ -246,7 +276,7 @@ func test_chariot_shares_one_group() -> void:
 	var world: PixelWorld = await make_world()
 	_ground(world)
 	var catalog := ChCatalog.load_default()
-	var mounts: Array = [[[0], &"wheel"], [[1], &"wheel"], [[2], &"strut"], [[2, 0], &"ice_cream_mace"]]
+	var mounts: Array = [[[0], &"roller"], [[1], &"roller"], [[2], &"strut"], [[2, 0], &"ice_pick"]]
 	var left: ChChariotRuntime = ChChariotBuilder.build(
 		world, _parent(), _mount(&"dozer", mounts), catalog, 0, ORIGIN, false)
 	var right: ChChariotRuntime = ChChariotBuilder.build(
@@ -280,9 +310,9 @@ func _hinged_drift(runtime: ChChariotRuntime, layout: ChChariotLayout, catalog: 
 
 func test_strut_pair_holds_still() -> void:
 	# Plan Review Focus 4, with real sizes: the strut's two extension slots are 4 cells apart, so the
-	# 10x4 Chainsaw and the 8x4 Flamethrower bolted to them overlap each other by 5 cells, and both
-	# overlap the hull the strut stands on. In one collision group that overlap costs nothing: the rig
-	# still holds its shape and settles rather than shoving its own parts off the hull.
+	# 34x4 Chainsaw and the 8x4 Flamethrower bolted to them overlap each other, and both overlap the
+	# hull the strut stands on. In one collision group that overlap costs nothing: the rig still holds
+	# its shape and settles rather than shoving its own parts off the hull.
 	# The control is the same build at the far end of the arena with every body put back in group 0, the
 	# way it was before build() wrote side + 1: that rig has no group to hide its own overlaps, and it
 	# comes apart. Same world, same 180 ticks, so the only difference is the group.
@@ -315,9 +345,11 @@ func test_strut_pair_holds_still() -> void:
 		rotations.append(runtime.chassis.global_rotation)
 	# A hinged part (the builder limits its hinge to one angle) that has moved off its layout anchor was
 	# pushed out of the build. Measured at rest on the Wedge Cutter (strut at slot 2, (-6,-3)), in one
-	# group: strut 0.25, Chainsaw 0.38, Flamethrower 0.30 cells. The control rig's same three read 1.03,
-	# 0.73 and 1.61 once the group is off, so what the split below measures is the collision group, not
-	# just the sizes. (On the old 30x10 box Cutter the two sides read 0.71-1.37 and 2.09-3.43, split at 1.5.)
+	# group: strut 0.45, Chainsaw 0.70, Flamethrower 0.11 cells. The control rig's same three read 1.81,
+	# 1.69 and 4.79 once the group is off, so what the split below measures is the collision group, not
+	# just the sizes. The Chainsaw's long light bar swings a little further on its hinge than the old
+	# 10x4 body did, which is what the 1.0 split leaves room for. (On the old 30x10 box Cutter the two
+	# sides read 0.71-1.37 and 2.09-3.43, split at 1.5.)
 	for pair in _hinged_drift(runtime, layout, catalog):
 		assert_true(pair[1] < DRIFT_SPLIT,
 			"%s still sits %.2f cells from its layout anchor" % [pair[0], pair[1]])
@@ -358,7 +390,7 @@ func test_mirror_x_flips_anchor() -> void:
 	# x anchor negates and y stays (a flip turns the build left/right, not upside down).
 	var world: PixelWorld = await make_world()
 	_ground(world)
-	var layout := _mount(&"corsair", [[[1], &"ice_cream_mace"]])
+	var layout := _mount(&"corsair", [[[1], &"ice_pick"]])
 	var runtime: ChChariotRuntime = ChChariotBuilder.build(world, _parent(), layout, ChCatalog.load_default(), 1, ORIGIN, true)
 	var part := _part_of(runtime, [1])
 	# Read before any physics tick: the builder put the body where the layout said it sits.
@@ -373,7 +405,7 @@ func test_bodies_hide_and_carry_a_visual() -> void:
 	# body transform are the ones Box2D joined while everything that wobbles lives one node down.
 	var world: PixelWorld = await make_world()
 	_ground(world)
-	var layout: ChChariotLayout = _mount(&"dozer", [[[0], &"wheel"], [[2], &"strut"]])
+	var layout: ChChariotLayout = _mount(&"dozer", [[[0], &"roller"], [[2], &"strut"]])
 	var runtime: ChChariotRuntime = ChChariotBuilder.build(
 		world, _parent(), layout, ChCatalog.load_default(), 0, ORIGIN, false)
 	assert_true(runtime != null, "the build returns a runtime")
@@ -393,7 +425,7 @@ func test_bodies_hide_and_carry_a_visual() -> void:
 		var hand := false
 		for part in runtime.parts:
 			if part.body == body:
-				hand = part.def.texture != null and part.def.id != &"wheel"
+				hand = part.def.texture != null and not part.def.is_wheel()
 		if hand:
 			assert_eq((visual as Sprite2D).texture.get_size(), body.texture.get_size() + Vector2(2, 2), "a hand sprite's rim is 1 px outside the body")
 			var img: Image = body.texture.get_image()
@@ -421,10 +453,10 @@ func test_visual_does_not_change_collision() -> void:
 	_ground(world)
 	var catalog := ChCatalog.load_default()
 	var runtime: ChChariotRuntime = ChChariotBuilder.build(
-		world, _parent(), _mount(&"dozer", [[[0], &"wheel"], [[2], &"strut"]]), catalog, 0, ORIGIN, false)
+		world, _parent(), _mount(&"dozer", [[[0], &"roller"], [[2], &"strut"]]), catalog, 0, ORIGIN, false)
 	# The control build sits 200 cells along, out of the first one's way.
 	var bare: ChChariotRuntime = ChChariotBuilder.build(
-		world, _parent(), _mount(&"dozer", [[[0], &"wheel"], [[2], &"strut"]]), catalog, 0,
+		world, _parent(), _mount(&"dozer", [[[0], &"roller"], [[2], &"strut"]]), catalog, 0,
 		ORIGIN + Vector2(200, 0), false)
 	assert_true(runtime != null and bare != null, "both builds return a runtime")
 	ChChariotBuilder.visual_of(bare.chassis).free()
@@ -457,7 +489,7 @@ func test_kicked_visual_leaves_body_alone() -> void:
 	var world: PixelWorld = await make_world()
 	_ground(world)
 	var runtime: ChChariotRuntime = ChChariotBuilder.build(
-		world, _parent(), _mount(&"dozer", [[[0], &"wheel"], [[2], &"strut"]]),
+		world, _parent(), _mount(&"dozer", [[[0], &"roller"], [[2], &"strut"]]),
 		ChCatalog.load_default(), 0, ORIGIN, false)
 	# simulating off: no physics tick can move the body between the two reads below, so the transform
 	# is the same value before and after the beat unless something wrote it.
@@ -505,7 +537,7 @@ func test_triggered_parts_get_an_outline() -> void:
 	# side; a passive part (the Wheel) has nothing to light, so it carries none.
 	var world: PixelWorld = await make_world()
 	_ground(world)
-	var layout: ChChariotLayout = _mount(&"cutter", [[[0], &"wheel"], [[3], &"cutter_rocket"]])
+	var layout: ChChariotLayout = _mount(&"cutter", [[[0], &"roller"], [[3], &"rocket_pod"]])
 	var runtime: ChChariotRuntime = ChChariotBuilder.build(
 		world, _parent(), layout, ChCatalog.load_default(), 0, ORIGIN, false)
 	var rocket := _part_of(runtime, _typed_path([3]))
@@ -529,6 +561,42 @@ func test_outline_texture_rings_the_shape() -> void:
 	assert_true(out.get_pixel(0, 2).a > 0.0, "left of the shape is ringed")
 	assert_true(out.get_pixel(0, 0).a == 0.0, "a corner has no 4-neighbour")
 	assert_true(out.get_pixel(2, 2).a == 0.0, "the shape's own pixels are not ringed")
+	_complete()
+
+
+func _pixels_differing(a: Image, b: Image) -> int:
+	# How many pixels two images disagree on. A count, not the data: a failed raw-data compare would
+	# print thousands of bytes.
+	var off := 0
+	for y in mini(a.get_height(), b.get_height()):
+		for x in mini(a.get_width(), b.get_width()):
+			if a.get_pixel(x, y) != b.get_pixel(x, y):
+				off += 1
+	return off
+
+
+func test_art_leaves_the_def_sprite_alone() -> void:
+	# A mirrored build hands ChTextures.art the def's own texture, and on this build get_image() is that
+	# texture's cached Image, so an in-place convert/flip rewrote the def's sprite for the rest of the
+	# run. Both calls are checked: the straight one still converts to RGBA8.
+	var def: ChBodyDef = ChCatalog.load_default().body(&"cutter")
+	assert_true(def != null and def.texture != null, "the Cutter's body def carries its sprite")
+	if def == null or def.texture == null:
+		_complete()
+		return
+	# A copy, not the image itself: the image is what the call below is accused of changing.
+	var before: Image = def.texture.get_image().duplicate() as Image
+	for flip in [true, false]:
+		ChTextures.art(def.texture, flip)
+		var after: Image = def.texture.get_image()
+		assert_eq(after.get_size(), before.get_size(), "art(%s) left the sprite's size alone" % flip)
+		assert_eq(after.get_format(), before.get_format(), "and its format")
+		assert_eq(_pixels_differing(after, before), 0, "and every pixel of it")
+	# The Wedge is asymmetric, so a flip that really happened shows. Without this the checks above
+	# would also pass on an art() that never mirrored anything.
+	var straight := ChTextures.art(def.texture, false).get_image()
+	var mirrored := ChTextures.art(def.texture, true).get_image()
+	assert_true(_pixels_differing(mirrored, straight) > 0, "and differs from the straight copy")
 	_complete()
 
 

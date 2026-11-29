@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_classes=1 load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/data/ch_enemy_archetype.gd" id="1_arch"]
+
+[resource]
+script = ExtResource("1_arch")
+id = &"frost_warden"
+display_name = "Frost Warden"
+tier = &"normal"
+body_id = &"siege_dozer"
+hp = 600
+drive_style = &""
+pool = Dictionary[StringName, int]({&"roller": 1, &"frost_sprayer": 2, &"cannon": 4, &"water_cannon": 2, &"spare_cell": 1, &"cryo_cannon": 4, &"icebreaker": 4, &"freeze_ray": 2, &"rainmaker": 1, &"cold_snap": 1, &"ice_scope": 1, &"absolute_zero": 3, &"permafrost": 1})

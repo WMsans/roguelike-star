@@ -1,0 +1,151 @@
+{
+ "name": "archetypes-weak",
+ "scenarios": [
+  {
+   "name": "weak",
+   "player": [
+    {
+     "label": "starting_kit",
+     "body_id": "cutter",
+     "parts": [
+      {
+       "slot": [
+        0
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        1
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        2
+       ],
+       "part": "chainsaw"
+      }
+     ]
+    },
+    {
+     "label": "rocket",
+     "body_id": "cutter",
+     "parts": [
+      {
+       "slot": [
+        0
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        1
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        2
+       ],
+       "part": "steel_plate"
+      },
+      {
+       "slot": [
+        3
+       ],
+       "part": "rocket_pod"
+      }
+     ]
+    },
+    {
+     "label": "molotov",
+     "body_id": "cutter",
+     "parts": [
+      {
+       "slot": [
+        0
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        1
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        2
+       ],
+       "part": "igniter"
+      },
+      {
+       "slot": [
+        3
+       ],
+       "part": "molotov"
+      }
+     ]
+    },
+    {
+     "label": "zap",
+     "body_id": "cutter",
+     "parts": [
+      {
+       "slot": [
+        0
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        1
+       ],
+       "part": "roller"
+      },
+      {
+       "slot": [
+        2
+       ],
+       "part": "spare_cell"
+      },
+      {
+       "slot": [
+        3
+       ],
+       "part": "zap_gun"
+      }
+     ]
+    }
+   ],
+   "enemy": [
+    {
+     "archetype": "scrap_rat",
+     "fight": 0
+    },
+    {
+     "archetype": "bottle_cook",
+     "fight": 0
+    },
+    {
+     "archetype": "puddle_jumper",
+     "fight": 0
+    }
+   ],
+   "seeds": {
+    "from": 1,
+    "count": 10
+   },
+   "expect": {
+    "aborted": [
+     0,
+     0
+    ]
+   },
+   "drive": {
+    "player": "approach"
+   }
+  }
+ ]
+}

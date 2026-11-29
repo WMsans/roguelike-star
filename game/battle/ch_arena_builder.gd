@@ -3,11 +3,12 @@ class_name ChArenaBuilder extends RefCounted
 # The closed pit one fight runs in: one hand-designed arena, mirrored about x 239.5 so neither side
 # starts on better ground. Air down to a noise-scarred surface line, sand packed down to the rock
 # band, and per half, from the wall in: an oil tank sunk against the arena wall, a sealed acid
-# cistern beside it, a TNT crate buried by the spawn with a gunpowder seam running from it toward
-# the spawn, the sand dig room under the spawn, and a lava pocket under a sand-and-rock crust in
-# the middle. Nothing goes off on its own: the level only acts when a shot, flame, blast or dig
-# reaches it. The spawns hang 30 cells of air above the surface: a chariot dropped through rock
-# tunnels onto the arena border (measured in Task 9).
+# cistern beside it, a steel-lidded water pool wired to a battery block, a TNT crate buried by the
+# spawn with a gunpowder seam running from it toward the spawn, the sand dig room under the spawn,
+# and a lava pocket under a sand-and-rock crust in the middle. Nothing goes off on its own: the
+# level only acts when a shot, flame, blast or dig reaches it. The spawns hang 30 cells of air
+# above the surface: a chariot dropped through rock tunnels onto the arena border (measured in
+# Task 9).
 # It lays into ChTest.make_world's arena: Rect2i(0, 0, 480, 180) with arena_border_material &"concrete".
 
 const ARENA := Rect2i(0, 0, 480, 180)
@@ -26,6 +27,11 @@ const FUSE_END := 150  # the seam's far end, at the spawn hull's tail (144)
 const MID_CRATE_X := 198  # the middle crate's left edge (left half)
 const MID_CRATE_DEPTH := 3  # sand over the middle crate. 5 (out of a Rocket hull hit's reach) cost artillery and selfburn 2-4 wins of 16
 const LAVA_TOP := 6  # cells under the surface; a wheel samples about 4 down (ChPartRuntime.sample_rect)
+const POOL_X := 56  # the steel-lidded water pool's left edge (left half): 20 wide, 3 deep
+const POOL_W := 20
+const POOL_DEPTH := 6  # sand over the steel lid, out of a wheel's sample like the lava
+const RAIL_X := 210  # the driving-line steel rail's left edge (left half), over the lava's outer end
+const RAIL_W := 14
 
 
 static func _surface(rng_seed: int) -> Array[int]:
@@ -101,6 +107,19 @@ static func build(world: PixelWorld, rng_seed: int) -> Dictionary:
 	for x in range(ACID_X, ACID_X + 16):
 		_both(world, Rect2i(x, cistern_top, 1, maxi(surface[x] - cistern_top, 0) + 7), &"rock")
 	_both(world, Rect2i(ACID_X + 2, cistern_top + 1, 12, 5), &"acid")
+	# The water pool between the cistern and the flank crate, off the driving line: a 1-cell steel
+	# lid (POOL_W + 4, the run Stage 4's spark parts can feed) over a 3-deep water pool in a rock
+	# bed, and a 4x3 battery block touching the lid's inner end, all under 6 sand so no wheel
+	# samples them: ChSparks.second discharges each battery with shock on, which gives Shock to any
+	# holder whose sample rect reaches a flooded cell. So the battery sparks every status second into
+	# the lid and the water and reaches nobody until a blast or dig opens it; the nearest explosive is the flank crate 36 cells on. The lid is solid, so the sand over
+	# the water stays in the collider (the seam's reason above).
+	var lid: int = surface.slice(POOL_X - 2, POOL_X + POOL_W + 6).max() + POOL_DEPTH
+	_both(world, Rect2i(POOL_X - 2, lid + 1, POOL_W + 4, 4), &"rock")
+	_both(world, Rect2i(POOL_X, lid + 1, POOL_W, 3), &"water")
+	_both(world, Rect2i(POOL_X - 2, lid, POOL_W + 4, 1), &"steel")
+	var battery := Rect2i(POOL_X + POOL_W + 2, lid, 4, 3)
+	_both(world, battery, &"battery")
 	# TNT crate buried 3 under the lowest surface cell over it, clear of the spawn hull (144-196).
 	# Tried under the hull's tail (crate x 138, fuse to 176) to punish a chariot that never leaves
 	# its spawn: nothing lit it in most fights (cook-and-arena Task 6, tuning log row 9).
@@ -124,7 +143,7 @@ static func build(world: PixelWorld, rng_seed: int) -> Dictionary:
 	# a 1-cell rock lid: sand straight on lava drops out of the collider for the same reason as the
 	# seam, and the measured Dozer fell through it and rolled. The lid is a blast's to break. The
 	# lava's top sits 6 under the surface, past the 4 or so cells a wheel's status sample reaches,
-	# because a wheel that samples lava wears and burns (ChPartRuntime.apply_sample).
+	# because a wheel that samples lava gains Flame (ChBattleContext._status_second).
 	# The mirrored noise leaves a dip on each side of the centre; sand fills both part way.
 	var crust_y: int = surface.slice(210, MIRROR_X).min() + 1
 	for x in range(210, MIRROR_X):
@@ -136,8 +155,17 @@ static func build(world: PixelWorld, rng_seed: int) -> Dictionary:
 			surface[x] = crust_y
 		_both(world, Rect2i(x, surface[x] + LAVA_TOP - 1, 1, 1), &"rock")
 		_both(world, Rect2i(x, surface[x] + LAVA_TOP, 1, 6), &"lava")
+	# A steel rail where the chariots meet, for a part's spark (Stage 4's Zap Gun, Grounding Spike,
+	# Ball Lightning): one flat row at crust_y + 1, so 1-2 cells under the middle's ground and inside
+	# a wheel's sample, over the lava's outer end (x 210-223, mirrored 256-269). Flat because the
+	# flood is 4-connected and a rail that stepped with the surface would break on the diagonals.
+	# Steel is hardness 7, past every blast's dig, so the rail shields the lava under it; the 32
+	# columns between the rails (x 224-255) stay open to a dig. It touches no battery and no
+	# explosive (the middle crate ends at x 203), so nothing sparks it but a part.
+	_both(world, Rect2i(RAIL_X, crust_y + 1, RAIL_W, 1), &"steel")
 	# The dig room is the sand under the spawns (x 151-197): nothing placed.
 	return {
 		"spawn_left": Vector2(SPAWN_LEFT_X, surface[SPAWN_LEFT_X] - SPAWN_ABOVE),
 		"spawn_right": Vector2(SPAWN_RIGHT_X, surface[SPAWN_RIGHT_X] - SPAWN_ABOVE),
+		"batteries": [battery, Rect2i(_mirror(battery.end.x - 1), battery.position.y, battery.size.x, battery.size.y)] as Array[Rect2i],
 	}

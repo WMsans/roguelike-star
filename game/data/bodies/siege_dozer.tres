@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_classes=1 load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://game/data/ch_body_def.gd" id="1_body"]
+[ext_resource type="Texture2D" path="res://textures/sprites/siege_dozer.png" id="tex_sprite"]
+
+[resource]
+script = ExtResource("1_body")
+id = &"siege_dozer"
+display_name = "Siege Dozer"
+rarity = &"uncommon"
+hp = 900
+energy_cap = 22
+energy_regen = 4.5
+size = Vector2i(22, 30)
+color = Color(0.6, 0.45, 0.4, 1)
+texture = ExtResource("tex_sprite")
+slots = PackedVector2Array(-11, 15, 11, 15, -10, 8, -9, 1, 0, -15, 9, 1, 10, 8)
+outline = PackedVector2Array(-11, 15, 11, 15, 8, -15, -8, -15)
+mass = 900.0
+restitution = 0.0
+drive_style = &"kiter"
+type_name = "Tower"
+enemy_only = true

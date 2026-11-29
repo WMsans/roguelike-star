@@ -132,3 +132,41 @@ static func result_line(aggs: Array[Dictionary], failures: PackedStringArray) ->
 static func _num(value: float) -> String:
 	# Two decimals at most, no trailing noise: 7 stays "7", 0.333 reads "0.33".
 	return str(snappedf(value, 0.01))
+
+
+# Enemies the player beats this rarely or this often test nothing.
+const NEVER := 0.05
+const ALWAYS := 0.95
+
+
+static func rollup(rows: Array[Dictionary]) -> Dictionary:
+	# {player, enemy, agg} rows, one a matchup, summed by each side's label over the fights that played.
+	# by_enemy's win rate is still the player's.
+	var out := {"by_enemy": {}, "by_player": {}, "flagged": []}
+	for row in rows:
+		for side in ["enemy", "player"]:
+			var entry: Dictionary = out["by_" + side].get_or_add(row[side], {"fights": 0, "wins": 0, "win_rate": 0.0})
+			entry.fights += row.agg.fights - row.agg.aborted
+			entry.wins += row.agg.wins
+			entry.win_rate = float(entry.wins) / maxi(1, entry.fights)
+	for label in out.by_enemy:
+		var entry: Dictionary = out.by_enemy[label]
+		if entry.fights > 0 and (entry.win_rate <= NEVER or entry.win_rate >= ALWAYS):
+			out.flagged.append(label)
+	return out
+
+
+static func rollup_text(roll: Dictionary) -> String:
+	# Both tables, worst player win rate first; empty for a single pairing, which needs no roll-up.
+	if roll.by_enemy.size() < 2 and roll.by_player.size() < 2:
+		return ""
+	var lines := PackedStringArray()
+	for side in ["enemy", "player"]:
+		lines.append("== by %s (player win rate) ==" % side)
+		var table: Dictionary = roll["by_" + side]
+		var labels: Array = table.keys()
+		labels.sort_custom(func(a, b): return table[a].win_rate < table[b].win_rate)
+		for label in labels:
+			lines.append("  %-20s %5s  of %d" % [label, _num(table[label].win_rate), table[label].fights])
+	lines.append("flagged: %s" % (", ".join(roll.flagged) if not roll.flagged.is_empty() else "none"))
+	return "\n".join(lines)

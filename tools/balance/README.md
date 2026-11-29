@@ -51,10 +51,11 @@ file you can copy):
 A `SIDE` is one of:
 
 ```json
-{"layout": "res://game/data/enemies/dozer_cook.tres", "hp": 100000}
+{"layout": "res://tools/balance/layouts/dozer_cook.tres", "hp": 100000}
+{"archetype": "oil_baron", "fight": 4}
 {"body_id": "cutter", "hp": 800,
- "parts": [{"slot": [0], "part": "wheel"},
-           {"slot": [3], "part": "cutter_rocket", "flipped": false},
+ "parts": [{"slot": [0], "part": "roller"},
+           {"slot": [3], "part": "rocket_pod", "flipped": false},
            {"slot": [3, 0], "part": "strut"}]}
 ```
 
@@ -63,9 +64,11 @@ A `SIDE` is one of:
 | `name` | yes | | names the result; a matrix pairing is `<name>/<i>x<j>` |
 | `player`, `enemy` | yes | | a side, or a list of sides: a list makes a matrix, every player × enemy pair runs |
 | `seeds.from`, `seeds.count` | no | `1`, `10` | fights use seeds `from .. from+count-1` |
-| `drive.player`, `drive.enemy` | no | `"ai"`, `"ai"` | `ai` (the enemy AI's approach-and-hold rule), `hold` (never drives), `charge` (always drives at the other chariot), `kite` / `brawl` (the AI's `kiter` / `brawler` drive style, whatever the body's own) |
+| `drive.player`, `drive.enemy` | no | `"ai"`, `"ai"` | `ai` (the enemy AI's rule, in the chariot's own drive style), `approach` (close to weapon range and hold, whatever the body's style), `hold` (never drives), `charge` (always drives at the other chariot), `kite` / `brawl` (the AI's `kiter` / `brawler` drive style, whatever the body's own) |
 | `press.player`, `press.enemy` | no | `"ai"`, `"ai"` | when the side presses its button (a press fires a volley of ready parts): `ai` (the enemy AI's rule), `mash` (every tick, so each part fires the moment it is ready and affordable), `never` (parts sit ready and unfired) |
 | `expect` | no | `{}` | dotted metric path → inclusive `[min, max]`; see below |
+| side `archetype` | one of | | enemy only: an archetype id (`--list`), generated afresh for each seed. Needs `fight` (0–9), which sets the rarity mix and the HP (`ChRun.hp_scale`); `hp` overrides the HP |
+| side `label` | no | the archetype id, or `player[i]` / `enemy[j]` | what the roll-up groups by |
 | side `layout` | one of | | a `res://` `ChChariotLayout` (`--list` shows them) |
 | side `body_id` | one of | | a body id (`--list`), with `parts` |
 | side `parts` | with `body_id` | | `slot` is a slot path, `part` a part id, `flipped` defaults to `false` |
@@ -79,9 +82,11 @@ On every body the first two slots are the bottom wheel mounts. Today's bodies:
 
 | body | hp | slots `[0]`, `[1]`, ... |
 |---|---|---|
-| `cutter` | 450 | (-10, 4.5) (9, 4.5) · (-6, -3) rear-top · (6, -3) front, on the nose slope |
-| `dozer` | 700 | (-11, 15) (11, 15) · (-9, -3) rear · (9, -3) front · (-5, -15) rear-top · (5, -15) front-top |
-| `corsair` | 900 | (-21, 5) (21, 5) · then five top slots from rear (-20, -5) to front (22, -5) |
+| `cutter` | 750 | (-10, 4.5) (9, 4.5) · (-6, -3) rear-top · (6, -3) front, on the nose slope |
+| `dozer` | 900 | (-11, 15) (11, 15) · (-9, -3) rear · (9, -3) front · (-5, -15) rear-top · (5, -15) front-top |
+| `siege_dozer` | enemy only | (-11, 15) (11, 15) · (-10, 8) (-9, 1) rear · (0, -15) top · (9, 1) (10, 8) front |
+| `war_cutter` | enemy only | (-10, 4.5) (9, 4.5) · (-13, -4) (-5, -4) (4, -4) top · (12, 1) front, on the nose slope |
+| `corsair` | 1000 | (-21, 5) (21, 5) · then five top slots from rear (-20, -5) to front (22, -5) |
 
 (Check the `.tres` for current numbers; this table is a guide.) A `layout` side uses the HP of its
 layout's body unless you give `hp`.
@@ -102,6 +107,10 @@ matchup, then **a final line** `RESULT {...}` with one JSON object:
 `ok` is false when an `expect` failed or a fight aborted. Trust the exit code and `RESULT`:
 Godot's own warnings and `ERROR: ... leaked` / `resources still in use` lines on stderr at exit
 are engine teardown noise, not failures.
+
+With more than one label on a side a roll-up follows the blocks: the player's win rate by enemy and by
+player build, over every fight that played, and `flagged`, the enemies the player beats at most 5% or
+at least 95% of the time. `--out` holds it under `rollup`.
 
 `--out` writes the full data:
 `{"aggregates": [AGG, ...], "fights": {name: [FIGHT, ...]}, "failures": [...]}`, where each
@@ -135,7 +144,7 @@ Per side:
 | `frozen` | times one of this chariot's parts froze |
 | `hazard_damage` | HP this chariot lost to material blasts (TNT, gunpowder) |
 | `killed_by_hazard` | true when a material blast took this chariot's HP to 0 (a mean over fights in the aggregates: the share killed) |
-| `parts` | per part, keyed `<part_id>@<slot path>`, e.g. `cutter_rocket@[3]` |
+| `parts` | per part, keyed `<part_id>@<slot path>`, e.g. `rocket_pod@[3]` |
 
 Per part:
 
@@ -153,8 +162,12 @@ Per part:
 
 ## Suites
 
-- `smoke`: the Cutter with wheels and a `cutter_rocket` against `dozer_cook.tres`, seeds 1–3, and
-  it fails if any fight aborts. A quick "does the runner work" check (~2 s).
+- `smoke`: the starting kit (Cutter, a Roller on each wheel slot, a Chainsaw on `[2]`) against each
+  weak archetype at fight 0, seeds 1–10. It fails if any fight aborts or the kit wins fewer than 5 or
+  more than 9 of 10 (~1 minute).
+- `archetypes-weak`: the 3 weak archetypes against 4 common kits, seeds 1–10.
+- `archetypes`: the other 16 archetypes (normals at fight 4, elites at 5, bosses at 9) against one build
+  per target build (parts-list §2), seeds 1–3. 768 fights, about 30 minutes. Read the roll-up.
 - `standalone`: each damaging part alone at the Cutter's `[3]`, AI-driven, against a dummy Corsair
   (two wheels, 100000 HP, drive `hold`), seeds 1–5. Both sides use `plain_hull`: with the shaped
   hulls the Cutter climbed the dummy and spent 11–46 s of each fight flipped, which measured the
@@ -170,10 +183,10 @@ Per part:
   to within one fight of the tuned result, and the Dozer's `flipped_seconds` against the Cutter (~2 min).
 - `bodies-box`: the same matrix with `"plain_hull": true` on both sides, the control that shows
   what the outlines add. No `expect`: compare it with `bodies` (~2 min).
-- `lazy`: each of the 8 damaging parts alone on a Corsair's `[6]` (`lazy/<part>`, and `-nowheels`
-  without the `[0]`/`[1]` wheels), `press.player: mash`, against the Cook, seeds 1-16. `expect` pins a
-  lazy build at 0-2 wins of 16, so it shows which one-weapon builds still beat the Cook (one pin is
-  wider; see Known-fail).
+- `lazy`: each damaging part alone on a Corsair's `[6]` (`lazy/<part>`, and `-nowheels` without the
+  `[0]`/`[1]` wheels), `press.player: mash`, against the Cook, seeds 1-16. `expect` pins each build's
+  win rate to within two fights of the measured value, so it shows which one-weapon builds beat the
+  Cook (the old 0-2-of-16 pin is void: see Known-fail).
 - `demo` also holds `vs-cook-<build>-nowheels` twins (no wheels, `ai` presses); read them with
   `analysis/summary.py --wheel-gap out.json`. 16 seeds per scenario. The five reference builds drive `ai` (written out in
   `demo.json`): `kite` lost more fights and cut them under 35 s for every build but artillery.
@@ -189,14 +202,14 @@ its range. Paths are dotted into the aggregate:
 ```json
 {
   "name": "rocket-stays-efficient",
-  "player": {"body_id": "cutter", "parts": [{"slot": [0], "part": "wheel"}, {"slot": [1], "part": "wheel"},
-                                            {"slot": [3], "part": "cutter_rocket"}]},
-  "enemy": {"layout": "res://game/data/enemies/dozer_cook.tres"},
+  "player": {"body_id": "cutter", "parts": [{"slot": [0], "part": "roller"}, {"slot": [1], "part": "roller"},
+                                            {"slot": [3], "part": "rocket_pod"}]},
+  "enemy": {"layout": "res://tools/balance/layouts/dozer_cook.tres"},
   "seeds": {"from": 1, "count": 10},
   "expect": {
     "win_rate": [0.6, 1.0],
     "aborted": [0, 0],
-    "player.parts.cutter_rocket@[3].damage_per_energy": [10, 20]
+    "player.parts.rocket_pod@[3].damage_per_energy": [10, 20]
   }
 }
 ```
@@ -207,7 +220,7 @@ pass by checking nothing.
 ## Gotchas
 
 - Speed: a 60-second fight takes about 1.5 s of wall time; budget a minute per 40 full-length fights.
-- Parts are referenced by slot path, not by name: the key `cutter_rocket@[3]` changes if you move
+- Parts are referenced by slot path, not by name: the key `rocket_pod@[3]` changes if you move
   the part.
 - The battle mirrors the enemy layout so it faces the player. Write every layout facing right
   (+x forward), the way the player's is written.
@@ -396,17 +409,101 @@ reference build is Rocket `[2]`, Freeze Charge `[4]`, Harpoon `[5]` in `demo`, `
 
 ## Known-fail (cook and arena)
 
-The suites pass (`ok: true`) while these Goals miss. Their `expect` ranges pin today's values so a
-change shows, not because the values are right. Values are row F2.
+`ok: true` still, but these Goals miss. Their `expect` ranges pin today's measured values so a change
+shows, not because the values are right. The rows above (the Task 9 and cook-and-arena logs) describe
+the retired 12 parts and the old 1500 HP cook; the spec's anti-goal voids those numbers, so the table
+below is the one to read. Values are the Task 7 runs (the parts retirement, the new bodies and the
+700 HP cook).
 
 | goal | bound | measured | why, measured | pins that encode it |
 |---|---|---|---|---|
-| G1 lazy builds lose | every `lazy/*` ≤ .125 (2 of 16) | `lazy/cutter_rocket-nowheels` and `lazy/flamethrower-nowheels` 3 of 16; every other lazy build 0-2; Cook median 949 of 1500 passes | against a chariot with no wheels the Cook deals 10-17 DPS (its Firebolts miss a low target), so a parked lazy build grinds it down in a 40-57 s fight, partly with the TNT under the Cook. Every HP cut that lifts the full builds lifts these too (R1); the crate 5 deep fixes G1 but costs G2 (R7) | `lazy`: those two at `win_rate` [0, 0.1875] |
-| G2 full builds | .40-.70 and ≥ 35 s | freeze .56 / 41 s and artillery .50 / 43 s pass; hotmelee .50 / 29 s (time short), selfburn .38 / 32 s (one fight short), sparks .12 / 28 s | sparks brawls with Chainsaws in contact and the two Hearths burn it down, `kite` included (.12); a recorded miss | `demo`: each `vs-cook-*` within one fight of the measured win rate, `mean_fight_seconds` ±5 s |
-| G3 moving matters | wheels − no wheels ≥ .25 | freeze +.25, artillery +.25, hotmelee +.44 pass; selfburn 0, sparks −.19 | parked: the Cook drives to you, so for a brawler standing still costs nothing | `demo`: the `-nowheels` twins' win-rate pins |
-| round-robin band | every build .35-.65 | freeze .77, artillery .22 (sparks .41, selfburn .56, hotmelee .55 pass) | the ranged freeze build holds off every brawler; artillery loses its Flamethrower edge (72 → 63) | `demo-matrix` pins only `aborted` and `matrix-never` |
-| standalone baseline | common weapons 10-20 DPS at about equal damage per energy | Flamethrower 18.9 (29.3 per energy) and Mace 10.2 (15.7) in range; Ring 9.1, Chainsaw 6.3, Hearth 4.8, Rocket 1.3, Harpoon 1.0, Firebolt 0.8 under | the dummy underrates ranged and lobbed parts (handoff open problem 4) | `standalone` (no `expect`) |
+| G1 lazy builds lose | every `lazy/*` ≤ .125 (2 of 16) | every lazy build wins 6-15 of 16; the no-wheels twins 11-15 | the cook is at the fight-0 HP (700), so one list weapon on a 1000 HP Corsair out-damages it; the parts that need no contact (Cannon, Flamethrower) do best | `lazy`: each build's `win_rate` within two fights of the measured value, `enemy.hp_left` in `[0, 700]` |
+| G2 full builds | .40-.70 and ≥ 35 s | sparks .94 / 26 s, freeze .75 / 42 s, selfburn 1.0 / 24 s, artillery .94 / 27 s, hotmelee .94 / 27 s | a full build is five list parts against the same 700 HP cook, so the fight ends before 35 s | `demo`: each `vs-cook-*` within one fight of the measured win rate, `mean_fight_seconds` ±5 s |
+| G3 moving matters | wheels − no wheels ≥ .25 | sparks 0, freeze −.06, selfburn 0, artillery 0, hotmelee −.06 | the cook drives to a parked build, so standing still costs a brawler nothing | `demo`: the `-nowheels` twins' win-rate pins |
+| round-robin band | every build .35-.65 | matrix scores 0-.75 a pair, every build wins some and loses some | the builds are now five parts each, so the pair result is the parts' matchup rather than the body's | `demo-matrix` pins only `aborted`, and `matrix-never` at `[0, 0.75]` |
+| the parked player wins | `matrix-never` 0 | 0-.75 a pair | a build that never presses still wins pairs: the cook's 700 HP is inside one build's damage over 60 s | `demo-matrix`: `matrix-never` `win_rate` `[0, 0.75]` |
+| standalone baseline | common weapons 10-20 DPS at about equal damage per energy | no `expect`: it measures | the dummy underrates ranged and lobbed parts (handoff open problem 4) | `standalone` |
 
-`mirror`: the player side wins 36 of 100 and the enemy 46 (18 draws), as before this task (the
-double knock-out goes to the enemy, see the handoff). Blasts killed 9 player-side and 9 enemy-side
-chariots, so the arena doesn't favour a side. `matrix-never` (the player never presses) wins 0.
+`mirror`: the player side wins 15 of 100 and the enemy 22 (63 draws), so the double knock-out still
+goes to the enemy (see the handoff). `matrix-never` (the player never presses) no longer wins 0.
+
+## Archetype tuning (re-measured 2026-11-29)
+
+Rules: HP first, then drive style and body, then the pool; never a part's numbers. The weakest boss keeps
+more HP at fight 10 than anyone has at their latest fight. A player build is one build per target
+(parts-list §2) on a Corsair with no shop HP, so the rates compare archetypes and builds with each other;
+they are not a run's win rate. Each fight meets its own generated chariot (seed and build), so a 48-fight
+rate is good to about ±0.07.
+
+**The 16 at their tier's fight, 48 fights each, the player driving `approach`** (wins / losses / draws; mean seconds flipped):
+
+| archetype | hull | HP | W / L / D | win rate | player / enemy flipped s |
+|---|---|---|---|---|---|
+| furnace_lord | corsair | 450 | 6 / 38 / 4 | 0.12 | 0 / 0 |
+| piledriver | corsair | 400 | 11 / 16 / 21 | 0.23 | 0 / 3 |
+| oil_baron | war_cutter | 600 | 13 / 35 / 0 | 0.27 | 0 / 0 |
+| battering_ram | corsair | 450 | 18 / 8 / 22 | 0.38 | 0 / 5 |
+| sawmill | corsair | 500 | 21 / 9 / 18 | 0.44 | 0 / 7 |
+| storm_caller | corsair | 700 | 24 / 22 / 2 | 0.50 | 0 / 1 |
+| bulwark | corsair | 700 | 24 / 22 / 2 | 0.50 | 0 / 0 |
+| sapper | war_cutter | 700 | 25 / 19 / 4 | 0.52 | 0 / 0 |
+| acid_monk | siege_dozer | 700 | 27 / 21 / 0 | 0.56 | 0 / 0 |
+| boiler_king | siege_dozer | 540 | 27 / 15 / 6 | 0.56 | 0 / 0 |
+| longshot | siege_dozer | 600 | 28 / 18 / 2 | 0.58 | 0 / 0 |
+| tempest | siege_dozer | 550 | 28 / 10 / 10 | 0.58 | 0 / 0 |
+| gale_rider | war_cutter | 700 | 29 / 13 / 6 | 0.60 | 0 / 0 |
+| last_dance | war_cutter | 540 | 30 / 15 / 3 | 0.62 | 0 / 0 |
+| thorn_queen | corsair | 540 | 31 / 15 / 2 | 0.65 | 0 / 0 |
+| frost_warden | siege_dozer | 600 | 33 / 7 / 8 | 0.69 | 0 / 1 |
+
+**The 16 builds, 48 fights each:**
+
+| build | W / L / D | win rate |
+|---|---|---|
+| thorns | 11 / 21 / 16 | 0.23 |
+| fortress | 12 / 25 / 11 | 0.25 |
+| gale | 13 / 30 / 5 | 0.27 |
+| steam | 15 / 12 / 21 | 0.31 |
+| rammer | 22 / 18 / 8 | 0.46 |
+| grinder | 22 / 25 / 1 | 0.46 |
+| overclock | 22 / 21 / 5 | 0.46 |
+| merchant | 23 / 18 / 7 | 0.48 |
+| deep_freeze | 23 / 12 / 13 | 0.48 |
+| shock_chain | 23 / 17 / 8 | 0.48 |
+| reactor | 25 / 20 / 3 | 0.52 |
+| sniper | 30 / 12 / 6 | 0.62 |
+| inferno | 31 / 17 / 0 | 0.65 |
+| last_stand | 33 / 11 / 4 | 0.69 |
+| demolition | 34 / 12 / 2 | 0.71 |
+| acid_eater | 36 / 12 / 0 | 0.75 |
+
+**What moved since the branch review:**
+- The suites drove the player `ai`, which is the Corsair body's `brawler`: every build, snipers too, rammed
+  the enemy until the fight ended. Against a Tower it climbed the front and lay on its back for 25-50 s of
+  the fight, which read as a strong enemy or a draw. They drive `approach` now, so rates do not compare with
+  older tables.
+- Enemy-only hulls: the Siege Dozer (guns at y 8 and 1 instead of -3 and -15) and the War Cutter (mass 900,
+  four part slots). On the same archetypes the stock Dozer lost 59 of 80 fights to the player, the first
+  Siege Dozer 48.
+  Tried and dropped: Dozer wheels tucked to 5, 7 or 9 cells (the enemy tips over), friction 0.05 and mass
+  300 (no help); Cutter mass 500 (still tips). Melee brawlers on the War Cutter lie flipped 18-24 s, so
+  those stay on the Corsair.
+- HP: frost_warden 450 to 600, tempest 450 to 550, longshot 500 to 600, last_dance 500 to 540, boiler_king
+  450 to 540, thorn_queen 530 to 540, bulwark 650 to 700, oil_baron 700 to 600, scrap_rat 350 to 320.
+  Pools: frost_warden gains the Cannon and heavier guns; bulwark's guns weigh 4.
+- Body Freeze halves regen instead of stopping it. Frost Warden and Tempest: 21 draws of 96 before, 18 after.
+
+Weak tier (starting kit, 10 fights each): scrap_rat 320 6 of 10, bottle_cook 600 and puddle_jumper 450 5 of 10.
+
+What the body and style changes were for:
+- The stock Dozer's muzzles sit above a low hull and a light Cutter tips, hence the enemy-only hulls.
+- A brawler whose weapons shoot drives onto its target and fires over it, so those approach and hold.
+- Past about 250 cells of parts a Corsair stalls on the arena's bump (`ChEnemyGenerator.LOAD`).
+
+Intended: a bolt hits along a 1-cell line and is drawn 3 wide; hit shapes need not match sprites.
+
+Open:
+- **A pushed Tower still flips a Barge.** The fix above is to the measurement: a chariot that keeps driving
+  into a Tower still climbs it onto its back.
+- **Melee brawlers draw.** battering_ram, piledriver and sawmill draw about 4 in 10 fights.
+- **A lob only lands from the nose.** At the 50-cell hold a lob from a rear slot falls short.

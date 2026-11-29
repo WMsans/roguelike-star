@@ -7,19 +7,29 @@ class_name ChShopPhase extends RefCounted
 # Every draw comes off run.rng, so a run seed replays the same shop.
 
 # A theme is a tag a part carries, and it is in play only when enough distinct items match it, which is
-# what keeps Defence, Ice, Attack and the rest out until there are parts to fill them. `body` has no
-# tag because bodies carry none: the theme is the fact that they are bodies.
+# what keeps Defence, Ice, Attack and the rest out until there are parts to fill them. `passive` and
+# `triggered` are the firing modes rather than tags (spec §Shop themes), and `body` has no tag because
+# bodies carry none: the theme is the fact that they are bodies.
 const THEMES := {
 	&"weapon": [&"weapon"],
-	&"fire": [&"fire"],
+	&"defence": [&"defence"],
 	&"tricky": [&"tricky"],
-	&"passive": [&"passive"],
-	&"triggered": [&"triggered"],
+	&"attack": [&"attack"],
+	&"fire": [&"fire"],
+	&"ice": [&"ice"],
+	&"wind": [&"wind"],
+	&"earth": [&"earth"],
+	&"electric": [&"electric"],
+	&"acid": [&"acid"],
+	&"stats": [&"stats"],
+	&"passive": [],
+	&"triggered": [],
 	&"body": [],
 }
 const MIN_MATCHING := 3  # the spec's threshold for a theme appearing at all
 const RESOURCE_GOLD := 4  # the extra gold card
 const RESOURCE_HP := 100  # the revive health card, added to max HP for the rest of the run
+const PACK_CHANCE := 0.2  # each theme card is a pack this often, otherwise a shop
 
 var run: ChRun = null
 var catalog: ChCatalog = null
@@ -39,6 +49,8 @@ func _init(p_run: ChRun, p_catalog: ChCatalog) -> void:
 	# call, and a second one would price and HP-read a different table than the run holds.
 	run = p_run
 	catalog = p_catalog
+	# A shop is where the reroll counter starts: the Trade-In Coupon's free first reroll is per shop.
+	run.rerolls_this_shop = 0
 	credited = run.reward(run.fight_index)
 	run.gold += credited
 	_roll_options()
@@ -85,24 +97,20 @@ func pick(index: int) -> bool:
 
 
 func buy(item_index: int) -> bool:
-	# The shop's action: pay the price, take the card. A part needs a free slot; a body needs none, and
-	# the swap it triggers can push parts off the hull (see _mount_body).
+	# The shop's action: pay the price, take the card. A body is carried like a part - it takes a
+	# slot and is swapped in from the garage (see equip_body) - so both need one free slot.
 	var item := _offer(item_index)
 	if item.is_empty() or picked.get(&"kind") != &"shop" or item[&"taken"]:
 		return false
 	var price: int = item[&"price"]
 	# Gold exactly equal to the price is the allowed edge and lands on 0; one short is refused, so gold
 	# never goes negative.
-	if run.gold < price:
-		return false
-	if not item[&"is_body"] and run.inventory.free_slots() < 1:
+	if run.gold < price or run.inventory.free_slots() < 1:
 		return false
 	run.gold -= price
 	item[&"taken"] = true
-	if item[&"is_body"]:
-		_mount_body(item[&"id"])
-	else:
-		run.inventory.add(item[&"id"])
+	run.inventory.add(item[&"id"])
+	run.refresh_capacity()
 	return true
 
 
@@ -115,21 +123,39 @@ func take(item_index: int) -> bool:
 	for offered in items:
 		if offered[&"taken"]:
 			return false  # a pack grants one card, and any taken card says it already did
-	if not item[&"is_body"] and run.inventory.free_slots() < 1:
+	if run.inventory.free_slots() < 1:
 		return false
 	item[&"taken"] = true
-	if item[&"is_body"]:
-		_mount_body(item[&"id"])
-	else:
-		run.inventory.add(item[&"id"])
+	run.inventory.add(item[&"id"])
+	run.refresh_capacity()
+	return true
+
+
+func equip_body(index: int) -> bool:
+	# The garage's body drop: the body carried at `index` goes onto the chariot. It leaves the
+	# inventory first, so the slot it frees is the one the replaced body comes home into, and only the
+	# parts that lost their seat can overflow.
+	if run == null or catalog == null:
+		return false
+	if index < 0 or index >= run.inventory.part_ids.size():
+		return false
+	var id: StringName = run.inventory.part_ids[index]
+	if catalog.body(id) == null:
+		return false
+	run.inventory.remove_entry(index)
+	_swap_in(id)
+	run.refresh_capacity()
 	return true
 
 
 func reroll() -> bool:
-	# One reroll per shop stage, for 3 gold. A pack has none.
-	if picked.get(&"kind") != &"shop" or rerolled or run.gold < ChPrices.REROLL:
+	# One reroll per shop stage, priced through the run stat so the Trade-In Coupon can make the
+	# first one of the shop free. A pack has none.
+	var price := run.run_stat(ChRun.STAT_REROLL_PRICE, ChPrices.REROLL)
+	if picked.get(&"kind") != &"shop" or rerolled or run.gold < price:
 		return false
-	run.gold -= ChPrices.REROLL
+	run.gold -= price
+	run.rerolls_this_shop += 1
 	rerolled = true
 	_roll_items(picked)
 	return true
@@ -137,17 +163,29 @@ func reroll() -> bool:
 
 func sell(inventory_index: int) -> int:
 	# Selling works at any stage and in either view; the value is the carried part's rarity through the
-	# price table, which is floor(price / 2).
+	# price table, which is floor(price / 2), plus whatever sell value the instance has banked.
 	var ids: Array[StringName] = run.inventory.part_ids
 	if inventory_index < 0 or inventory_index >= ids.size():
 		return 0
-	var def: ChPartDef = catalog.part(ids[inventory_index])
+	var id: StringName = ids[inventory_index]
+	var state: Dictionary = run.inventory.states[inventory_index]
+	var def: ChPartDef = catalog.part(id)
 	if def == null:
 		# No def means no rarity, so no price: the part stays carried rather than vanishing for 0.
 		return 0
-	run.inventory.remove_at(inventory_index)
-	var value := ChPrices.sell_value(def.rarity)
+	# The entry is removed first: the sold part is no longer owned when the other parts hear about it.
+	run.inventory.remove_entry(inventory_index)
+	run.parts_sold += 1
+	# The sold part itself hears first (the Safe's 3 gold), then every part still owned hears the sale
+	# (the Scrap Cannon's +5 damage).
+	if def.behaviour != null:
+		var behaviour = def.behaviour.new()
+		behaviour.run_event(run, state, &"sold_self", {})
+	run.announce(&"sold", {&"id": id, &"state": state})
+	var value := ChPrices.sell_value(def.rarity) + int(state.get(&"sell_bonus", 0))
 	run.gold += value
+	# After the part has left, so a capacity part sold out of a full inventory always fits.
+	run.refresh_capacity()
 	return value
 
 
@@ -169,7 +207,7 @@ func next() -> void:
 
 func _roll_options() -> void:
 	# Cards 1 and 2 are themes the previous stage did not offer, never the same theme twice; card 3 is a
-	# resource. Which of the two theme cards is a shop and which a pack is the draw's call.
+	# resource. Each theme card is a pack with PACK_CHANCE, otherwise a shop.
 	var pool := available_themes()
 	if pool.size() < 2:
 		# shortcut: with two themes or fewer in play there is no way to show two different ones. The
@@ -186,7 +224,7 @@ func _roll_options() -> void:
 	var deck: Array[StringName] = fresh.duplicate()
 	for i in 2:
 		var theme: StringName = deck.pop_at(run.rng.randi_range(0, deck.size() - 1))
-		var kind: StringName = &"shop" if run.rng.randf() < 0.5 else &"pack"
+		var kind: StringName = &"pack" if run.rng.randf() < PACK_CHANCE else &"shop"
 		options.append({&"kind": kind, &"theme": theme, &"resource": &""})
 	options.append({
 		&"kind": &"resource",
@@ -224,8 +262,18 @@ func _pool(theme: StringName) -> Array:
 	if theme == &"body":
 		var bodies: Array = []
 		for id in catalog.bodies:
-			bodies.append(catalog.bodies[id])
+			if not catalog.bodies[id].enemy_only:
+				bodies.append(catalog.bodies[id])
 		return bodies
+	if theme == &"passive" or theme == &"triggered":
+		# The two mode themes: a passive is the mode, and triggered is every other mode, wheels
+		# included (the spec's rule, so a wheel is a triggered part the shop can offer).
+		var by_mode: Array = []
+		for id in catalog.parts:
+			var part: ChPartDef = catalog.parts[id]
+			if (part.mode == ChPartDef.MODE_PASSIVE) == (theme == &"passive"):
+				by_mode.append(part)
+		return by_mode
 	var out: Array = []
 	for id in catalog.parts:
 		var part: ChPartDef = catalog.parts[id]
@@ -243,19 +291,35 @@ func _offer(item_index: int) -> Dictionary:
 	return items[item_index]
 
 
-func _mount_body(id: StringName) -> void:
-	# A bought body goes in at once. swap_body reseats what fits and hands back the subtrees that found
-	# no slot, already detached, so every part of the old build is in exactly one pile afterwards:
-	# what it detached lands in the inventory until it is full, and the rest is sold on the spot.
-	# auto_sold is not cleared here: a stage can buy two bodies, and the screen reads one list holding
-	# both swaps.
+func _swap_in(id: StringName) -> void:
+	# swap_body reseats what fits and hands back the subtrees that found no slot, already detached, so
+	# every part of the old build is in exactly one pile afterwards: the old body goes home into the
+	# slot the new body left, the detached parts land in the inventory while it has room, and the rest
+	# is sold on the spot. The body goes home first, so it is the body and not a part that takes the
+	# freed slot.
+	# auto_sold is not cleared here: a visit can swap twice, and the screen reads one list holding
+	# every swap.
+	var old_id: StringName = run.layout.body_id
+	if old_id != &"":
+		run.inventory.add(old_id)
 	for branch in run.layout.swap_body(catalog.body(id), catalog):
-		for part_id in run.layout.subtree_part_ids(branch):
-			if run.inventory.add(part_id):
+		for entry in run.layout.subtree_entries(branch):
+			var part_id: StringName = entry[&"id"]
+			if run.inventory.add(part_id, entry[&"state"]):
 				continue
 			var def: ChPartDef = catalog.part(part_id)
+			# An auto-sell is a sale: the sold part hears "sold_self" (the Safe's 3 gold) and every part
+			# still owned hears "sold" (the Scrap Cannon's +5), exactly as sell() has it. The sold part
+			# is never in the layout or the inventory at this point, so announce cannot reach it back.
+			if def != null and def.behaviour != null:
+				var behaviour = def.behaviour.new()
+				behaviour.run_event(run, entry[&"state"], &"sold_self", {})
+			run.announce(&"sold", {&"id": part_id, &"state": entry[&"state"]})
 			# A part with no def cannot be priced, so it is the one thing this swap can lose; the
 			# catalog keeps every mountable id, so it does not happen in a run.
 			if def != null:
-				run.gold += ChPrices.sell_value(def.rarity)
+				run.gold += ChPrices.sell_value(def.rarity) \
+					+ int((entry[&"state"] as Dictionary).get(&"sell_bonus", 0))
+			# An auto-sold part is sold, so it counts toward the run's sales (R29).
+			run.parts_sold += 1
 			auto_sold.append(part_id)

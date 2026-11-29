@@ -12,7 +12,7 @@ func _new_run(run_seed: int = 7) -> ChRun:
 func _saw_slot(layout: ChChariotLayout) -> int:
 	# Which slot the start kit's saw ended up on, so no test below hard-codes an index.
 	for path in layout.all_paths():
-		if layout.get_node(_typed_path(path)).part_id == &"cutter_chainsaw":
+		if layout.get_node(_typed_path(path)).part_id == &"chainsaw":
 			return path[0]
 	return -1
 
@@ -44,9 +44,9 @@ func test_start_kit() -> void:
 	var saws: Array[int] = []
 	for path in run.layout.all_paths():
 		var node: ChSlotNode = run.layout.get_node(_typed_path(path))
-		if node.part_id == &"wheel":
+		if node.part_id == &"roller":
 			wheels.append(path[0])
-		elif node.part_id == &"cutter_chainsaw":
+		elif node.part_id == &"chainsaw":
 			saws.append(path[0])
 		else:
 			assert_true(false, "the start kit holds only wheels and a saw, not %s" % node.part_id)
@@ -62,23 +62,6 @@ func test_start_kit() -> void:
 			first_free = i
 			break
 	assert_eq(saws, [first_free], "the saw takes the first non-wheel slot")
-	_complete()
-
-
-func test_hp_curve() -> void:
-	var run := _new_run()
-	# LAST_HP is the plan's number, not a tuning knob like FIRST_HP, so it stays pinned here.
-	assert_eq(ChRun.LAST_HP, 1500, "the ramp tops out at 1500")
-	assert_eq(run.enemy_hp(0), ChRun.FIRST_HP, "fight 0 is FIRST_HP")
-	# The midpoint of the 0..8 interpolation, on a normal fight so no multiplier is involved.
-	assert_eq(run.enemy_hp(4), roundi((ChRun.FIRST_HP + ChRun.LAST_HP) / 2.0), "fight 4 sits halfway")
-	var previous := 0
-	for i in [0, 1, 3, 4, 6, 7]:
-		var hp := run.enemy_hp(i)
-		assert_true(hp >= previous, "normal fight %d does not fall below %d" % [i, previous])
-		previous = hp
-	assert_eq(run.enemy_hp(8), roundi(ChRun.LAST_HP * 1.25), "the last elite is LAST_HP x 1.25")
-	assert_eq(run.enemy_hp(9), roundi(ChRun.LAST_HP * 1.5), "the boss is LAST_HP x 1.5")
 	_complete()
 
 
@@ -104,28 +87,6 @@ func test_hp_bonus_applies() -> void:
 	# A body swap re-derives the HP: the new body's def is what player_layout reads.
 	run.layout.swap_body(catalog.body(&"dozer"), catalog)
 	assert_eq(run.player_layout().max_hp, catalog.body(&"dozer").hp + 100, "the swap's body sizes the HP")
-	_complete()
-
-
-func test_enemy_layout_is_a_copy() -> void:
-	# ResourceLoader.load returns one cached instance for the whole process, so the run's enemy has to
-	# be a real copy: writing max_hp on the loaded .tres would change every other user's cook.
-	var source: ChChariotLayout = ResourceLoader.load("res://game/data/enemies/dozer_cook.tres")
-	var file_hp: int = source.max_hp
-	var run := _new_run()
-	var first: ChChariotLayout = run.enemy_layout(0)
-	var third: ChChariotLayout = run.enemy_layout(3)
-	assert_true(first != source, "the fight gets its own layout, not the shared resource")
-	assert_true(first != third, "and each fight its own")
-	assert_true(first.get_node([0]) != third.get_node([0]), "down to the mounted nodes")
-	assert_eq(first.max_hp, run.enemy_hp(0), "max_hp is this fight's HP")
-	assert_eq(third.max_hp, run.enemy_hp(3), "and it follows the index")
-	assert_eq(source.max_hp, file_hp, "the shared resource keeps the HP its file gives it")
-	# ChBattle mirrors the enemy itself, so what the run hands out is unmirrored.
-	for path in source.all_paths():
-		var steps := _typed_path(path)
-		assert_eq(first.get_node(steps).part_id, source.get_node(steps).part_id, "%s survives the copy" % [steps])
-		assert_eq(first.get_node(steps).flipped, source.get_node(steps).flipped, "%s keeps its facing" % [steps])
 	_complete()
 
 

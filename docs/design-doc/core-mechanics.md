@@ -41,7 +41,8 @@ References:
 ### 3.2 Control
 
 - The player drives left and right and presses one button. A press fires every ready part's
-  triggered ability; passive abilities run on their own. The enemy follows the same rules.
+  triggered ability; passive abilities run on their own. Holding the button runs continuous parts
+  (melee and beam) while their energy lasts. The enemy follows the same rules.
 
 ### 3.3 Energy
 
@@ -132,6 +133,9 @@ References:
 - Swapping bodies keeps as many parts as it can, so picking a new body doesn't mean rebuilding
   from scratch. Parts move to the nearest slot by position, and each part takes everything
   mounted on it along. Parts that don't fit go back to inventory.
+- A bought body is carried in the inventory like a part, and swapped in by dropping it on the hull
+  in the garage. The body it replaces comes home to the slot it left; if the inventory is full, the
+  parts that found no slot are sold.
 - Wheels are not necessary. They are ordinary parts, and like other parts they come in many types.
 - The enemy chariot is mirrored so that its parts face the player.
 
@@ -286,8 +290,20 @@ Each theme can appear as a shop or as a pack:
 - Elites and bosses follow the same rules, but each one also gets a "blind rule" that handicaps
   the player in a particular way, similar to Balatro.
 
-**Open**
-- The exact rarity mix per fight.
+- There are 19 archetypes: 3 weak (fights 1–2), 10 normal (4, 5, 7, 8), 4 elites (3, 6, 9) and 2
+  bosses (10). Each has a body, a weighted part pool themed on one or two builds, an HP and a drive
+  style. A run draws its 10 opponents from its seed, and none repeats.
+- Enemies drive the Corsair or one of two hulls of their own, which the shop never sells: the Siege
+  Dozer (a Dozer with its guns low enough to hit a low hull) and the War Cutter (a heavy Cutter with
+  four part slots). They keep the stock art and outline; slots, mass and energy are their own.
+- The rarity mix of an enemy's parts, percent common / uncommon / rare by fight:
+
+  | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 100/0/0 | 85/15/0 | 45/45/10 | 60/37/3 | 52/43/5 | 30/50/20 | 40/47/13 | 35/47/18 | 20/50/30 | 10/50/40 |
+
+- Enemy max HP is the archetype's own times a ramp from 1 at fight 1 to 1500/700 at fight 9, then
+  ×1.25 for an elite and ×1.5 for the boss.
 
 ## Design principles
 

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_classes=1 load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/data/ch_enemy_archetype.gd" id="1_arch"]
+
+[resource]
+script = ExtResource("1_arch")
+id = &"longshot"
+display_name = "Longshot"
+tier = &"normal"
+body_id = &"siege_dozer"
+hp = 600
+drive_style = &""
+pool = Dictionary[StringName, int]({&"roller": 1, &"laser": 2, &"cannon": 2, &"heavy_rounds": 1, &"targeting_computer": 1, &"railgun": 2, &"focus_lens": 1, &"rangefinder": 1, &"long_barrel": 1, &"stabiliser": 1, &"distance_lens": 1, &"piercing_railgun": 2})

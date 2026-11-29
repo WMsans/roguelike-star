@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_classes=1 load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/data/ch_enemy_archetype.gd" id="1_arch"]
+
+[resource]
+script = ExtResource("1_arch")
+id = &"gale_rider"
+display_name = "Gale Rider"
+tier = &"normal"
+body_id = &"war_cutter"
+hp = 700
+drive_style = &""
+pool = Dictionary[StringName, int]({&"roller": 1, &"minigun": 2, &"rocket_pod": 2, &"smoke_bomb": 1, &"turbo_booster": 1, &"gust_cannon": 2, &"pulse_gun": 2, &"acid_gas_vent": 1, &"steam_vent": 1, &"overclocker": 1, &"turbine": 1, &"stormfront": 1, &"overdrive": 1})

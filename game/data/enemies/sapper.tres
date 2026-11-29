@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_classes=1 load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/data/ch_enemy_archetype.gd" id="1_arch"]
+
+[resource]
+script = ExtResource("1_arch")
+id = &"sapper"
+display_name = "Sapper"
+tier = &"normal"
+body_id = &"war_cutter"
+hp = 700
+drive_style = &""
+pool = Dictionary[StringName, int]({&"roller": 1, &"dynamite_toss": 2, &"rocket_pod": 2, &"gunpowder_hopper": 1, &"sandbag": 1, &"tnt_launcher": 2, &"demolition_charge": 2, &"detonator": 1, &"mine_layer": 1, &"blast_shield": 1, &"blast_amplifier": 1, &"chain_detonator": 1})

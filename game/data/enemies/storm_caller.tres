@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_classes=1 load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/data/ch_enemy_archetype.gd" id="1_arch"]
+
+[resource]
+script = ExtResource("1_arch")
+id = &"storm_caller"
+display_name = "Storm Caller"
+tier = &"normal"
+body_id = &"corsair"
+hp = 700
+drive_style = &""
+pool = Dictionary[StringName, int]({&"roller": 1, &"zap_gun": 2, &"minigun": 2, &"battery_dropper": 1, &"tesla_coil": 2, &"chain_lightning": 2, &"ball_lightning": 2, &"grounding_spike": 1, &"capacitor": 1, &"wet_wire": 1, &"storm_core": 1})

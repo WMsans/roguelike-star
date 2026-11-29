@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_classes=1 load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/data/ch_enemy_archetype.gd" id="1_arch"]
+
+[resource]
+script = ExtResource("1_arch")
+id = &"puddle_jumper"
+display_name = "Puddle Jumper"
+tier = &"weak"
+body_id = &"siege_dozer"
+hp = 450
+drive_style = &""
+pool = Dictionary[StringName, int]({&"roller": 1, &"water_cannon": 2, &"zap_gun": 2, &"minigun": 2, &"battery_dropper": 1, &"spare_cell": 1, &"first_aid_kit": 1})

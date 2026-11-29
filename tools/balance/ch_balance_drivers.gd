@@ -3,7 +3,7 @@ class_name ChBalanceDrivers extends RefCounted
 # The drive policies a headless fight can give a side. There is no input in a headless run, so
 # the player side needs one too. Each is a ChBattle.drivers entry: func(battle, side) -> float.
 
-const POLICIES := ["ai", "hold", "charge", "kite", "brawl"]
+const POLICIES := ["ai", "hold", "charge", "kite", "brawl", "approach"]
 
 
 static func make(policy: String) -> Callable:
@@ -20,6 +20,8 @@ static func make(policy: String) -> Callable:
 			return func(battle, side): return battle.ai_drive(side, &"kiter")
 		"brawl":
 			return func(battle, side): return battle.ai_drive(side, &"brawler")
+		"approach":  # close to weapon range and hold, whatever the body's own style
+			return func(battle, side): return battle.ai_drive(side, &"approach")
 	return func(battle, side): return battle.ai_drive(side)
 
 
@@ -36,6 +38,18 @@ static func make_press(policy: String) -> Callable:
 		"never":
 			return func(_battle, _side): return false
 	return func(battle, side): return battle.ai_press(side)
+
+
+static func make_hold(policy: String) -> Callable:
+	# The held button, ChBattle.holders entries: func(battle, side) -> bool. It follows the press policy
+	# of the same name, so the scenario schema needs no separate hold key: "mash" holds both, "never"
+	# holds neither, and "ai" holds by the enemy AI's own rule.
+	match policy:
+		"mash":
+			return func(_battle, _side): return true
+		"never":
+			return func(_battle, _side): return false
+	return func(battle, side): return battle.ai_hold(side)
 
 
 static func charge_toward(self_x: float, other_x: float) -> float:

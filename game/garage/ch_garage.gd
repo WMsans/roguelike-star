@@ -10,14 +10,15 @@ class_name ChGarage extends Control
 # ChChariotLayout what is. The click methods on top call these same rules, so a test that drives them
 # drives the screen's own rules, with or without a scene.
 # Deliberately thin: add never dedupes and place accepts a slot index no def owns, so the garage adds
-# no rule of its own beyond the fit check lift shares with a body swap, the one rule that stops a full
-# inventory from losing a branch - lifted off the hull or orphaned by a body swap. drop_part checks
-# the carry before it places, which is the one order that cannot lose a part on a refused place; a
-# mount from the bar takes the copy by index and removes it only after the place landed. The tooltip
-# reads the DEF, never a runtime: no fight has run yet, so cooldown_left, integrity and charges_left
-# do not exist here.
-# Nothing leaves the inventory on a pick: a part in hand is only an id, so a fight asked for or a hold
-# cancelled mid-way can lose nothing (both clear the hold first).
+# no rule of its own beyond the fit check a lift makes, the one rule that stops a full inventory from
+# losing a branch. drop_part checks the carry before it places, which is the one order that cannot lose
+# a part on a refused place; a mount from the bar takes the copy by index and removes it only after the
+# place landed. The tooltip reads the DEF, never a runtime: no fight has run yet, so cooldown_left,
+# integrity and charges_left do not exist here.
+# Nothing leaves the inventory on a pick: a part in hand is only an id and its index, so a fight asked
+# for or a hold cancelled mid-way can lose nothing (both clear the hold first). A body in hand is not
+# the pit's to swap: the hull answers a drop through hull_at and the click through body_requested, and
+# the owner applies it (a body swap can sell the parts it cannot seat, which is the shop's rule).
 
 # After any mount, lift or flip: the bar refreshes its cards from it. Not on a refusal, where nothing
 # changed. Same-tick duplicates are fine - the bar just redraws.
@@ -26,6 +27,10 @@ signal changed
 # at: the owner compares that against its own drop zones, decides, and calls lift() or sells it. The
 # pit leaves the piece mounted until the owner says what the drop means.
 signal piece_dropped(path: Array[int], at: Vector2)
+# A carried BODY let go on the hull, as the id the bar handed in and the copy's index: the owner does
+# the swap, because the parts a new body cannot seat are sold and the gold is the shop's to pay. The
+# hold has already been cleared when this arrives.
+signal body_requested(id: StringName, index: int)
 
 const ZOOM := 6.0  # cells -> pixels: the hull, the parts and the one in hand all read at this scale
 const CHARIOT_AT := Vector2(640, 250)  # the hull's centre, in garage-local pixels
@@ -40,6 +45,7 @@ var inventory: ChInventory = null
 var layout: ChChariotLayout = null
 var catalog: ChCatalog = null
 var held_id: StringName = &""  # the carried part in hand; &"" when nothing is
+var held_index := -1  # which carried copy the hold names; -1 when the id alone says it
 var hover_path: Array[int] = []  # the mounted part under the pointer, empty when nothing is
 
 var _pit: Control = null  # the input surface: a click here places, lifts, flips or drags a piece
@@ -91,15 +97,19 @@ func _typed(path) -> Array[int]:
 	return steps
 
 
-func drop_part(part_id: StringName, path) -> bool:
-	# has -> place -> take is the one order that keeps every part: a taken slot refuses at place
-	# so nothing was lifted, and take cannot fail after the has() that just passed.
+func drop_part(part_id: StringName, path, at := -1) -> bool:
+	# has -> place -> remove_at is the one order that keeps every part: a taken slot refuses at place
+	# so nothing was lifted, and remove_at cannot fail after the has() that just passed.
 	if inventory == null or layout == null or not inventory.has(part_id):
 		return false
+	# A hold names its copy: an index the inventory still answers with this id is that copy, and
+	# anything else (no index, or a list that shifted under the hold) falls back to the first copy.
+	var in_range := at >= 0 and at < inventory.part_ids.size() and inventory.part_ids[at] == part_id
+	var index := at if in_range else inventory.part_ids.find(part_id)
 	var step: Array[int] = _typed(path)
-	if not layout.place(step, part_id):
+	if not layout.place(step, part_id, inventory.states[index]):
 		return false
-	inventory.take(part_id)
+	inventory.remove_at(index)
 	changed.emit()
 	_sync_pit()
 	# After the sync, so the piece the beat kicks is the one the drop just built.
@@ -118,7 +128,8 @@ func mount_from_inventory(index: int, path) -> bool:
 	if index < 0 or index >= inventory.part_ids.size():
 		return false
 	var step: Array[int] = _typed(path)
-	if not layout.place(step, inventory.part_ids[index]):
+	# The copy's own state travels with it: the index is what says which copy of an id it is.
+	if not layout.place(step, inventory.part_ids[index], inventory.states[index]):
 		return false
 	inventory.remove_at(index)
 	changed.emit()
@@ -183,15 +194,17 @@ func click_part(path) -> void:
 		changed.emit()
 
 
-func hold(id: StringName) -> void:
+func hold(id: StringName, index := -1) -> void:
 	# The bar's click: a part comes to hand, and the bar owns "is this card draggable" now, so the
 	# garage asks the inventory nothing - a held id the kit carries none of draws no part and drops
 	# nowhere, which is the refusal that needs no rule here.
+	# The index is the copy the bar clicked, so two carried copies of one id stay two parts.
 	# Holding the part already in hand is how a player puts it back, so that clears the hold instead.
-	if id == held_id:
+	if id == held_id and index == held_index:
 		cancel_hold()
 		return
 	held_id = id
+	held_index = index if index >= 0 else -1
 	if _held_layer != null:
 		_held_layer.queue_redraw()
 	_refresh_tooltip()
@@ -204,17 +217,34 @@ func slot_at(global: Vector2) -> Array:
 	return _slot_near(_to_local(global))
 
 
+func hull_at(global: Vector2) -> bool:
+	# The hull's own drop zone, the twin of slot_at: a carried body is swapped in here and nowhere
+	# else, so a drop on the body is what the bar's release is tested against.
+	return _on_hull(_to_local(global))
+
+
+func refresh() -> void:
+	# The owner changed the build without the pit (a body swap is the shop's rule): the hull and the
+	# parts are re-read from the layout. Every change the pit makes itself syncs as it lands.
+	_sync_pit()
+
+
 func click_pit(pointer: Vector2) -> void:
 	# Click, then click: with a part in hand this is the place click, which drops it into the nearest
 	# free slot within reach and hands it over. Anywhere else puts it back - nothing left the inventory
 	# when it was picked up, so a miss costs nothing. With nothing in hand, a click on a mounted part
-	# lifts that part's whole branch.
+	# lifts that part's whole branch. A body in hand is the one other case: the hull is its slot.
 	if held_id != &"":
+		if _held_body() != null:
+			if _on_hull(pointer):
+				body_requested.emit(held_id, held_index)
+			cancel_hold()
+			return
 		var slot := _slot_near(pointer)
 		if slot.is_empty():
 			cancel_hold()
 			return
-		drop_part(held_id, slot[0])
+		drop_part(held_id, slot[0], held_index)
 		cancel_hold()
 		return
 	var path: Array[int] = _hover_at(pointer)
@@ -232,6 +262,7 @@ func right_click_pit(pointer: Vector2) -> void:
 func cancel_hold() -> void:
 	# Putting a part back: the hold is only a reference, so this is the whole of it.
 	held_id = &""
+	held_index = -1
 	if _held_layer != null:
 		_held_layer.queue_redraw()
 	_refresh_tooltip()
@@ -239,7 +270,7 @@ func cancel_hold() -> void:
 
 
 func _lift_branches(branches) -> Array[StringName]:
-	# Whole subtrees go home, parent first: subtree_part_ids is the order a builder needs, which
+	# Whole subtrees go home, parent first: subtree_entries is the order a builder needs, which
 	# is also the order that lets a re-drop mount a parent before the child that needs it.
 	# What does not fit comes back as overflow instead of being dropped on the floor: both callers check
 	# free_slots first (lift the branch, a body swap the whole build), so nothing overflows today. Task
@@ -248,10 +279,11 @@ func _lift_branches(branches) -> Array[StringName]:
 	if inventory == null:
 		return overflow
 	for branch in branches:
-		for id in layout.subtree_part_ids(branch):
+		for entry in layout.subtree_entries(branch):
 			# add never dedupes, so a returning branch really is new copies: it left the pit.
-			if not inventory.add(id):
-				overflow.append(id)
+			# The entry's state goes back with its id, so a lifted Scrap Cannon keeps its damage.
+			if not inventory.add(entry[&"id"], entry[&"state"]):
+				overflow.append(entry[&"id"])
 	return overflow
 
 
@@ -299,6 +331,26 @@ func _free_slots() -> Array:
 			step.append(slot)
 			out.append([step, layout.cells_of(step, catalog)])
 	return out
+
+
+func _held_body() -> ChBodyDef:
+	# The carried thing in hand when it is a body rather than a part: a body is swapped in on the hull
+	# and never mounted in a slot, so the two flows read this one answer.
+	if catalog == null or held_id == &"":
+		return null
+	return catalog.body(held_id)
+
+
+func _on_hull(at: Vector2) -> bool:
+	# The hull's box in garage pixels: its size in cells at ZOOM around CHARIOT_AT, the box the pit
+	# draws. A garage with no def for its body answers false rather than a 1x1 box.
+	if layout == null or catalog == null:
+		return false
+	var body_def: ChBodyDef = catalog.body(layout.body_id)
+	if body_def == null:
+		return false
+	var box := Vector2(maxi(1, body_def.size.x), maxi(1, body_def.size.y)) * ZOOM
+	return Rect2(CHARIOT_AT - box * 0.5, box).has_point(at)
 
 
 func _slot_near(pointer: Vector2) -> Array:
@@ -391,7 +443,7 @@ func _copy_of_build() -> ChChariotLayout:
 	for path in layout.all_paths():
 		var step: Array[int] = _typed(path)
 		var node: ChSlotNode = layout.get_node(step)
-		copy.place(step, node.part_id)
+		copy.place(step, node.part_id, node.state)
 		if node.flipped:
 			copy.toggle_flip(step)
 	return copy
@@ -635,7 +687,7 @@ func _draw_markers() -> void:
 	# The free slot markers, between the hull and the parts. A free slot is a dashed empty square;
 	# while a part is in hand, the one a click would drop into is filled, which is the only
 	# instruction the screen gives.
-	var near := _slot_near(_pointer) if held_id != &"" else []
+	var near := _slot_near(_pointer) if held_id != &"" and _held_body() == null else []
 	for entry in _free_slots():
 		var marker := Rect2(CHARIOT_AT + entry[1] * ZOOM - Vector2(MARK_PX, MARK_PX) * 0.5,
 			Vector2(MARK_PX, MARK_PX))
@@ -683,12 +735,17 @@ func _dashed_line(canvas: CanvasItem, from: Vector2, to: Vector2, color: Color) 
 
 
 func _draw_held() -> void:
-	# The part in hand, at the pointer and at the pit's zoom, so it reads as the thing that will be
+	# The thing in hand, at the pointer and at the pit's zoom, so it reads as the piece that will be
 	# dropped rather than a thumbnail of it. The pointer is read at draw time because that is the only
 	# position that cannot be stale: a motion the strip's cards swallow still moved the mouse.
+	# A body draws as its hull: it is the shape the drop will put under the parts.
 	if held_id == &"" or catalog == null:
 		return
+	var at := _held_layer.get_local_mouse_position()
 	var def: ChPartDef = catalog.part(held_id)
-	if def == null:
+	if def != null:
+		ChPartCard.paint(_held_layer, at, def, ZOOM)
 		return
-	ChPartCard.paint(_held_layer, _held_layer.get_local_mouse_position(), def, ZOOM)
+	var body: ChBodyDef = catalog.body(held_id)
+	if body != null:
+		ChBodyCard.paint_hull(_held_layer, at, body, ZOOM)

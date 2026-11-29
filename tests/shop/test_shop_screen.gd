@@ -16,7 +16,7 @@ func _screen(seed := 7) -> ChShopScreen:
 	return screen
 
 
-func _force_shop(screen: ChShopScreen, id := &"wheel", price := 2) -> void:
+func _force_shop(screen: ChShopScreen, id := &"roller", price := 2) -> void:
 	# A shop stage with one real card, so the price and rarity in the assertions are the phase's own.
 	screen.phase.picked = {&"kind": &"shop", &"theme": &"weapon", &"resource": &""}
 	screen.phase.items.clear()
@@ -57,7 +57,7 @@ func _force_pack(screen: ChShopScreen) -> void:
 	# A pack stage with three real parts, so the take rule is the phase's own.
 	screen.phase.picked = {&"kind": &"pack", &"theme": &"weapon", &"resource": &""}
 	screen.phase.items.clear()
-	for id in [&"wheel", &"strut", &"cutter_rocket"]:
+	for id in [&"roller", &"strut", &"rocket_pod"]:
 		screen.phase.items.append({
 			&"id": id,
 			&"is_body": false,
@@ -113,7 +113,7 @@ func test_drag_buy() -> void:
 	var price: int = screen.phase.items[0][&"price"]
 	screen._on_item_dropped(0, _bar_global(screen, screen.bar._slots[0]))
 	assert_eq(screen.run.gold, gold_before - price, "the drop on a slot pays the price")
-	assert_true(screen.run.inventory.part_ids.has(&"wheel"), "and the part is carried")
+	assert_true(screen.run.inventory.part_ids.has(&"roller"), "and the part is carried")
 	assert_true(screen.phase.items[0][&"taken"], "the item is taken")
 	_complete()
 
@@ -135,7 +135,7 @@ func test_bought_card_leaves_the_shelf() -> void:
 	# Two real cards, so the survivor's phase index is not its shelf position after the reflow.
 	screen.phase.picked = {&"kind": &"shop", &"theme": &"weapon", &"resource": &""}
 	screen.phase.items.clear()
-	for id in [&"wheel", &"strut"]:
+	for id in [&"roller", &"strut"]:
 		screen.phase.items.append({
 			&"id": id,
 			&"is_body": false,
@@ -144,7 +144,7 @@ func test_bought_card_leaves_the_shelf() -> void:
 			&"taken": false,
 		})
 	screen._render_stage()
-	var both: Array[StringName] = [&"wheel", &"strut"]
+	var both: Array[StringName] = [&"roller", &"strut"]
 	assert_eq(_shelf_part_ids(screen), both, "both cards start on the shelf")
 	var price: int = screen.phase.items[0][&"price"]
 	var gold_before := screen.run.gold
@@ -161,7 +161,7 @@ func test_bought_card_leaves_the_shelf() -> void:
 	var gold_after := screen.run.gold
 	screen._on_item_clicked(0)
 	assert_eq(screen.run.gold, gold_after, "a second press on the taken card spends nothing")
-	assert_eq(screen.run.inventory.part_ids.count(&"wheel"), 1, "and adds no second wheel")
+	assert_eq(screen.run.inventory.part_ids.count(&"roller"), 1, "and adds no second wheel")
 
 	# The surviving card is now first on the shelf but is still phase item 1, so it buys the strut.
 	_shelf_part_cards(screen)[0].clicked.emit()
@@ -198,11 +198,11 @@ func test_pack_take_clears_the_shelf() -> void:
 
 func test_bar_to_sell() -> void:
 	var screen := _screen()
-	assert_true(screen.run.inventory.add(&"wheel"), "the wheel fits")
+	assert_true(screen.run.inventory.add(&"roller"), "the wheel fits")
 	screen.bar.refresh()
 	var gold_before := screen.run.gold
 	var carried_before := screen.run.inventory.part_ids.size()
-	var value := ChPrices.sell_value(screen.catalog.part(&"wheel").rarity)
+	var value := ChPrices.sell_value(screen.catalog.part(&"roller").rarity)
 	screen._on_bar_dropped(0, _bar_global(screen, screen.bar._sell))
 	assert_eq(screen.run.gold, gold_before + value, "SELL pays the part's sell value")
 	assert_eq(screen.run.inventory.part_ids.size(), carried_before - 1,
@@ -212,11 +212,11 @@ func test_bar_to_sell() -> void:
 
 func test_bar_reorder() -> void:
 	var screen := _screen()
-	for id in [&"wheel", &"strut", &"cutter_rocket"]:
+	for id in [&"roller", &"strut", &"rocket_pod"]:
 		assert_true(screen.run.inventory.add(id), "%s fits" % [id])
 	screen.bar.refresh()
 	screen._on_bar_dropped(0, _bar_global(screen, screen.bar._slots[2]))
-	var expected: Array[StringName] = [&"strut", &"cutter_rocket", &"wheel"]
+	var expected: Array[StringName] = [&"strut", &"rocket_pod", &"roller"]
 	assert_eq(screen.run.inventory.part_ids, expected,
 		"dropping the first card on slot 2 moves it behind the other two")
 	_complete()
@@ -235,6 +235,26 @@ func test_bar_to_pit_mounts() -> void:
 	screen._on_bar_dropped(0, at)
 	assert_true(screen.run.layout.get_node(path) != null, "the part is mounted in the free slot")
 	assert_eq(screen.run.inventory.part_ids.size(), 0, "and left the inventory")
+	_complete()
+
+
+func test_bar_click_holds_the_copy_it_names() -> void:
+	# The bar clicks a card by index, so the hold it starts names that copy: with two carried copies of
+	# one id, the pit gets the second one's state and the first copy stays carried, untouched.
+	var screen := _screen()
+	assert_true(screen.run.inventory.add(&"scrap_cannon", {&"damage_bonus": 10}), "the first copy")
+	assert_true(screen.run.inventory.add(&"scrap_cannon", {&"damage_bonus": 20}), "the second copy")
+	screen.bar.refresh()
+	screen._on_toggle()
+	var path := _free_path(screen)
+	assert_true(not path.is_empty(), "the starting build leaves a free slot")
+	screen._on_bar_clicked(1)
+	screen.garage.click_pit(screen.garage.screen_of(path))
+	assert_eq(int(screen.run.layout.get_node(path).state.get(&"damage_bonus", 0)), 20,
+		"the second copy's state mounted")
+	assert_eq(screen.run.inventory.part_ids.size(), 1, "one copy is still carried")
+	assert_eq(int(screen.run.inventory.states[0].get(&"damage_bonus", 0)), 10,
+		"and it is the first copy, untouched")
 	_complete()
 
 
@@ -300,9 +320,54 @@ func test_shelf_hover_shows_the_part_tooltip() -> void:
 	var card: ChCard = _shelf_part_cards(screen)[0]
 	card.mouse_entered.emit()
 	assert_true(screen.tooltip.visible, "hovering a shelf card shows its part")
-	assert_eq(screen.tooltip.def.id, &"wheel", "with the card's own part")
+	assert_eq(screen.tooltip.def.id, &"roller", "with the card's own part")
 	card.mouse_exited.emit()
 	assert_true(not screen.tooltip.visible, "and leaving it hides the tooltip")
+	_complete()
+
+
+func test_option_hover_explains_shop_and_pack() -> void:
+	# Hovering a shop or pack option says how that stage works; a resource card needs no hint.
+	var screen := _screen()
+	screen.phase.options.clear()
+	screen.phase.options.append({&"kind": &"shop", &"theme": &"weapon", &"resource": &""})
+	screen.phase.options.append({&"kind": &"pack", &"theme": &"fire", &"resource": &""})
+	screen.phase.options.append({&"kind": &"resource", &"theme": &"", &"resource": &"gold"})
+	screen._render_stage()
+	var cards := screen._option_cards
+	cards[0].mouse_entered.emit()
+	assert_true(screen.tooltip.visible, "hovering a shop option shows a hint")
+	assert_eq(screen.tooltip.name_label().text, "Weapon shop", "titled with the option")
+	assert_true(screen.tooltip.bullets_label().bbcode.contains("Buy as many"),
+		"and says each card is bought at its price")
+	cards[0].mouse_exited.emit()
+	assert_true(not screen.tooltip.visible, "leaving it hides the hint")
+	cards[1].mouse_entered.emit()
+	assert_eq(screen.tooltip.name_label().text, "Fire pack", "a pack option is titled too")
+	assert_true(screen.tooltip.bullets_label().bbcode.contains("take ONE"),
+		"and says only one card is taken")
+	cards[1].mouse_exited.emit()
+	cards[2].mouse_entered.emit()
+	assert_true(not screen.tooltip.visible, "a resource option shows no hint")
+	_complete()
+
+
+func test_shop_options_outnumber_packs() -> void:
+	# Most theme cards are shops: packs are the rarer pick.
+	var shops := 0
+	var packs := 0
+	for seed in 30:
+		var catalog := ChCatalog.load_default()
+		var phase := ChShopPhase.new(ChRun.start(seed, catalog), catalog)
+		while not phase.done():
+			for option in phase.options:
+				if option[&"kind"] == &"shop":
+					shops += 1
+				elif option[&"kind"] == &"pack":
+					packs += 1
+			phase.next()
+	assert_true(packs > 0, "packs still appear")
+	assert_true(shops > packs * 2, "and shops appear far more often (%d shops, %d packs)" % [shops, packs])
 	_complete()
 
 
@@ -328,4 +393,94 @@ func test_shop_chrome_lets_clicks_through() -> void:
 	assert_eq(screen.next_button.theme_type_variation, &"GoButton")
 	screen._on_toggle()
 	assert_true(not screen.stage_panel.is_visible_in_tree(), "the panel and plaque go with the shop view")
+	_complete()
+
+
+func _force_body_shop(screen: ChShopScreen, id := &"dozer", rarity := &"uncommon") -> void:
+	# A body stage with one real card: the price and rarity are the phase's own rule, not a literal.
+	screen.phase.picked = {&"kind": &"shop", &"theme": &"body", &"resource": &""}
+	screen.phase.items.clear()
+	screen.phase.items.append({
+		&"id": id,
+		&"is_body": true,
+		&"rarity": rarity,
+		&"price": ChPrices.price(rarity),
+		&"taken": false,
+	})
+	screen._render_stage()
+
+
+func test_buying_a_body_carries_it() -> void:
+	# A body is bought into the inventory like a part: the chariot keeps the body it has until the
+	# player swaps the new one in from the bar.
+	var screen := _screen()
+	_force_body_shop(screen)
+	var gold_before := screen.run.gold
+	var price: int = screen.phase.items[0][&"price"]
+	screen._on_item_clicked(0)
+	assert_eq(screen.run.gold, gold_before - price, "the body's price is paid")
+	assert_true(screen.run.inventory.has(&"dozer"), "and the body is carried")
+	assert_eq(screen.run.layout.body_id, &"cutter", "the chariot keeps its body")
+	assert_eq(screen.bar._cards.size(), 1, "the bought body has a card in the bar")
+	assert_true(ChInventoryBar.id_of(screen.bar._cards[0]) == &"dozer", "which is the body itself")
+	_complete()
+
+
+func test_body_dropped_on_the_hull_swaps_and_the_old_body_comes_home() -> void:
+	# The one body drop zone is the hull, and the swap is the phase's rule: the old body is not sold,
+	# it goes into the slot the new body left.
+	var screen := _screen()
+	_force_body_shop(screen)
+	screen._on_item_clicked(0)
+	screen._on_toggle()  # the garage is the view the build is edited in
+	assert_true(screen.garage.visible, "the garage is showing")
+	var at := screen.garage.get_global_transform_with_canvas() * ChGarage.CHARIOT_AT
+	screen._on_bar_dropped(0, at)
+	assert_eq(screen.run.layout.body_id, &"dozer", "the dropped body goes on the hull")
+	assert_true(screen.run.inventory.has(&"cutter"), "the Cutter it replaced is carried")
+	assert_eq(screen.bar._cards.size(), 1, "the bar shows the body that came home")
+	assert_true(ChInventoryBar.id_of(screen.bar._cards[0]) == &"cutter", "which is the Cutter")
+	assert_eq(screen.garage.hull_piece().body_def.id, &"dozer", "and the pit draws the new hull")
+	_complete()
+
+
+func test_body_dropped_off_the_hull_stays_carried() -> void:
+	var screen := _screen()
+	_force_body_shop(screen)
+	screen._on_item_clicked(0)
+	screen._on_toggle()
+	screen._on_bar_dropped(0, Vector2(40, 40))
+	assert_eq(screen.run.layout.body_id, &"cutter", "a drop on sand swaps nothing")
+	assert_true(screen.run.inventory.has(&"dozer"), "and the body is still carried")
+	_complete()
+
+
+func test_held_body_click_on_the_hull_swaps_it() -> void:
+	# The bar's click puts the body in hand, and the pit hands the hull click to the screen: the same
+	# swap as the drag, through the click path.
+	var screen := _screen()
+	_force_body_shop(screen)
+	screen._on_item_clicked(0)
+	screen._on_toggle()
+	screen._on_bar_clicked(0)
+	assert_eq(screen.garage.held_id, &"dozer", "the click puts the carried body in hand")
+	screen.garage.click_pit(ChGarage.CHARIOT_AT)
+	assert_eq(screen.run.layout.body_id, &"dozer", "a click on the hull swaps it in")
+	assert_true(screen.run.inventory.has(&"cutter"), "and the Cutter comes home")
+	assert_eq(screen.garage.held_id, &"", "the hold is cleared")
+	_complete()
+
+
+func test_body_shelf_card_buys_once() -> void:
+	# The shelf card's own click is wired once: ChBodyCard connects the handler in its constructor, so
+	# a second connect at the screen would buy the body and then shake it as already taken.
+	var screen := _screen()
+	_force_body_shop(screen)
+	var cards := _stage_item_cards(screen)
+	assert_eq(cards.size(), 1, "the body is the stage's one card")
+	var gold_before := screen.run.gold
+	cards[0].clicked.emit()
+	assert_eq(screen.run.gold, gold_before - ChPrices.price(&"uncommon"), "one click pays one price")
+	assert_eq(screen.run.inventory.part_ids.count(&"dozer"), 1, "and buys one body")
+	assert_true(screen.phase.items[0][&"taken"], "so the card is spent")
 	_complete()

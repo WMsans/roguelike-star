@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_classes=1 load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/data/ch_enemy_archetype.gd" id="1_arch"]
+
+[resource]
+script = ExtResource("1_arch")
+id = &"bulwark"
+display_name = "Bulwark"
+tier = &"normal"
+body_id = &"corsair"
+hp = 700
+drive_style = &""
+pool = Dictionary[StringName, int]({&"roller": 1, &"cannon": 4, &"shotgun": 4, &"steel_plate": 1, &"shield_generator": 1, &"bumper": 1, &"spiked_shield": 1, &"rampart": 1, &"compound_plating": 1, &"shield_battery": 1, &"citadel": 1, &"aegis_mirror": 1})

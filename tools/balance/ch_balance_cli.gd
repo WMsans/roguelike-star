@@ -9,7 +9,7 @@ const USAGE := """usage: tools/balance/run.sh <scenario.json> [--out <file>]
        tools/balance/run.sh --suite <name> [--out <file>]
        tools/balance/run.sh --list"""
 const SUITES := "res://tools/balance/suites"
-const ENEMIES := "res://game/data/enemies"
+const LAYOUTS := "res://tools/balance/layouts"
 const PACING_FRAMES := 10
 
 var tree: SceneTree = null
@@ -57,6 +57,7 @@ func main(args: PackedStringArray) -> int:
 			return 1
 	var matchups: Array = parsed.matchups
 	var aggs: Array[Dictionary] = []
+	var rows: Array[Dictionary] = []
 	var fights_by_name := {}
 	var failures := PackedStringArray()
 	for i in matchups.size():
@@ -66,14 +67,17 @@ func main(args: PackedStringArray) -> int:
 			fights.append(await _fight(m, seed))
 		var agg := ChBalanceReport.aggregate(m.name, fights)
 		aggs.append(agg)
+		rows.append({"player": m.player_label, "enemy": m.enemy_label, "agg": agg})
 		fights_by_name[m.name] = fights
 		failures.append_array(ChBalanceReport.check_expect(agg, m.expect))
 		print("[%d/%d] %s: %dW %dL %dD%s" % [i + 1, matchups.size(), m.name, agg.wins, agg.losses,
 			agg.draws, " %d aborted (seeds %s)" % [agg.aborted, agg.aborted_seeds] if agg.aborted > 0 else ""])
 	print(ChBalanceReport.summary_text(aggs))
+	var rollup := ChBalanceReport.rollup(rows)
+	print(ChBalanceReport.rollup_text(rollup))
 	if file != null:
 		file.store_string(JSON.stringify({"aggregates": aggs, "fights": fights_by_name,
-			"failures": Array(failures)}, "  "))
+			"rollup": rollup, "failures": Array(failures)}, "  "))
 		file.close()
 	print(ChBalanceReport.result_line(aggs, failures))
 	var code := 0
@@ -91,12 +95,13 @@ func _fight(m: ChBalanceMatchup, seed: int) -> Dictionary:
 	tree.root.add_child(battle)
 	battle.drivers = [ChBalanceDrivers.make(m.drive[0]), ChBalanceDrivers.make(m.drive[1])]
 	battle.pressers = [ChBalanceDrivers.make_press(m.press[0]), ChBalanceDrivers.make_press(m.press[1])]
+	battle.holders = [ChBalanceDrivers.make_hold(m.press[0]), ChBalanceDrivers.make_hold(m.press[1])]
 	var stats := ChFightStats.new()
 	stats.bind(battle)
 	var results: Array[StringName] = []
 	battle.finished.connect(func(r: StringName): results.append(r))
 	# CONTRACT (ChBattle.start): every path emits `finished`, aborted included, so this never hangs.
-	await battle.start(m.player, m.enemy, m.catalog, seed)
+	await battle.start(m.player, m.enemy_for(seed), m.catalog, seed)
 	var fight := stats.fight(seed, results[0] if not results.is_empty() else &"aborted")
 	battle.free()
 	return fight
@@ -151,10 +156,11 @@ func _list(base: ChCatalog) -> void:
 	print("parts:\n  " + "\n  ".join(_sorted(base.parts.keys())))
 	print("bodies:\n  " + "\n  ".join(_sorted(base.bodies.keys())))
 	var layouts: Array = []
-	for file in DirAccess.get_files_at(ENEMIES):
+	for file in DirAccess.get_files_at(LAYOUTS):
 		if file.ends_with(".tres"):
-			layouts.append("%s/%s" % [ENEMIES, file])
+			layouts.append("%s/%s" % [LAYOUTS, file])
 	print("layouts:\n  " + "\n  ".join(layouts))
+	print("archetypes:\n  " + "\n  ".join(_sorted(ChEnemyArchetype.load_all().keys())))
 	print("suites:\n  " + "\n  ".join(_suites()))
 
 

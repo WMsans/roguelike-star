@@ -38,6 +38,8 @@ starting point. All numbers are Proposed.
   - **Beam** continuous weapons deal damage each second the target is in the beam. Each second
     counts as a hit, but only switching on counts as firing.
   - Freeze stops a continuous part, Slow halves its tick rate, Speedup doubles it.
+- A press fires every ready cooldown part. Holding the button runs continuous parts, paying their
+  energy per second.
 - **Wheels** pay their energy cost per second while the chariot is driving, so driving costs
   more the more wheels it has. Driving is still paid before the volley.
 - **Passive parts** have no cooldown and usually cost no energy. Some react to triggers.
@@ -66,7 +68,7 @@ starting point. All numbers are Proposed.
 | Group | Triggers |
 |---|---|
 | Clock | Own cooldown (the default). Every N seconds. Start of battle. N seconds into the battle. The first or Nth time this fires. |
-| Own parts | This fires. A neighbour, a tagged part, the part in front or behind, or a part mounted on this fires. A part breaks. A part starts waiting in the energy queue. |
+| Own parts | This fires. A neighbour, a tagged part, the part in front or behind, or a part mounted on this fires. A part breaks. A part is skipped in a volley. |
 | Combat | You hit the enemy, or hit a particular enemy part (the body, a wheel). You take damage. Block absorbs a hit. Block reaches 0. HP falls below a threshold. You would die. An enemy part breaks. The enemy fires. |
 | Statuses | For each of the 9, on your parts or the enemy's: a part gains it, reaches N stacks or loses its last stack. Two statuses cancel ("Flame is put out", "thawed"). An Oil or Wet doubling happens. Shock jumps. |
 | Energy and driving | Energy is full or empty. Energy is spent or gained. You start or stop driving. |
@@ -249,10 +251,10 @@ More powerful and leaning towards a build. Price 6 gold.
 | ID | Name | Tags | En | CD | Int | Rng | Ext | Effect | SCAMPER |
 |---|---|---|---|---|---|---|---|---|---|
 | U07 | Rainmaker | Ice | 3 | 5 | 40 | — | — | Spawn a small rain cloud above the enemy for 3 seconds. | M: Noita Sea of Water (small, overhead) |
-| U08 | Cryo Cannon | Weapon, Ice | 5 | 7 | 60 | — | — | 40 damage. Bursts into frost cells, twice as many if the part hit is Wet. | C: Bazaar Frost Potion + Ice Luge |
+| U08 | Cryo Cannon | Weapon, Ice | 5 | 7 | 60 | — | — | 40 damage. Bursts into 8 frost cells, twice as many if the part hit is Wet. | C: Bazaar Frost Potion + Ice Luge |
 | U09 | Icebreaker | Weapon, Ice | 4 | 7 | 70 | — | — | 100 damage. When any enemy part gains Freeze, this gains 1 Speedup. | A: Bazaar Icebreaker |
 | U10 | Antifreeze Coat | Ice, Defence | 0 | — | 60 | M | — | Your parts within range lose Freeze twice as fast. | A: Bazaar Cryosleeve |
-| U11 | Cold Snap | Ice | 3 | 6 | 40 | — | — | Spawn frost cells around the enemy part with the most Wet. | P: Wet doubling as a payoff |
+| U11 | Cold Snap | Ice | 3 | 6 | 40 | — | — | Spawn 10 frost cells around the enemy part with the most Wet. | P: Wet doubling as a payoff |
 | U12 | Freeze Ray | Weapon, Ice, Beam | 3/s | Beam | 40 | — | — | No damage. Spawns frost cells along the beam. When it switches on, sprays a burst of water. | A: Noita Freezing Gaze |
 | U13 | Ice Scope | Ice, Attack | 0 | — | 40 | S | — | Neighbouring weapons deal +25 damage per hit to parts that have Freeze. | C: Ice Pick (C21) + Sniper build |
 
@@ -346,7 +348,7 @@ More powerful and leaning towards a build. Price 6 gold.
 | ID | Name | Tags | En | CD | Int | Rng | Ext | Effect | SCAMPER |
 |---|---|---|---|---|---|---|---|---|---|
 | U59 | Overflow Valve | Stats, Defence | 0 | — | 50 | — | — | While energy is full, your body gains 3 Block each second. | M: Noita Mana To Damage (to Block) |
-| U60 | Priority Relay | Tricky | 0 | — | 40 | S | — | Neighbours skip to the front of the energy queue. | R: energy queue order |
+| U60 | Priority Relay | Tricky | 0 | — | 40 | S | — | Neighbours are paid first in a volley, ahead of the dearest-first order. | R: energy queue order |
 | U61 | Dynamo Wheel | Wheel, Stats | 1/s | — | 60 | — | — | A wheel. While driving, gain 2 energy per second. | R: driving cost |
 | U62 | Power Siphon | Electric, Tricky | 4 | 6 | 40 | — | — | 20 damage. If the part hit has Shock, gain 3 energy. | C: Zap Gun (C22) + energy |
 | U63 | Surge Cannon | Weapon | all | 8 | 50 | — | — | Spend all your energy: deal 15 damage per energy spent. | A: Noita Mana To Damage |
@@ -470,7 +472,7 @@ Very strong, usually a build's core. Price 12 gold.
 |---|---|---|---|---|---|---|---|---|---|
 | R20 | Chain Detonator | Earth | 0 | — | 60 | — | — | When an explosion happens near the enemy, spawn a TNT crate there. | discussion example |
 | R21 | Earthquake | Earth | 10 | 15 | 60 | — | — | Collapse the ground under the enemy down to hardness 8, exposing lava. | A: Noita Earthquake |
-| R22 | Blast Amplifier | Earth, Defence | 0 | — | 100 | — | — | Explosions you cause are one size bigger. Your parts take no damage from your own explosions. | C: bigger blasts + immunity |
+| R22 | Blast Amplifier | Earth, Defence | 0 | — | 100 | — | — | Explosions you cause are one size bigger. Your parts and body take no damage from your own explosions or from unowned ones (terrain TNT, gunpowder and flammable gas). | C: bigger blasts + immunity |
 
 ### 5.9 Gale
 
@@ -491,7 +493,7 @@ Very strong, usually a build's core. Price 12 gold.
 | ID | Name | Tags | En | CD | Int | Rng | Ext | Effect | SCAMPER |
 |---|---|---|---|---|---|---|---|---|---|
 | R27 | Fusion Core | Stats, Tricky | 0 | — | 80 | — | — | While energy is full, the next part to fire fires twice. | discussion example |
-| R28 | Blood Cell | Tricky | 0 | — | 60 | — | — | A part that would wait for energy fires anyway. You lose 10 HP for each energy you were short. | S: HP for energy |
+| R28 | Blood Cell | Tricky | 0 | — | 60 | — | — | A part a volley can't afford fires anyway, and you lose 10 HP for each energy you were short. | S: HP for energy |
 
 ### 5.12 Merchant
 
@@ -530,7 +532,7 @@ Very strong, usually a build's core. Price 12 gold.
 
 | ID | Name | Tags | En | CD | Int | Rng | Ext | Effect | SCAMPER |
 |---|---|---|---|---|---|---|---|---|---|
-| R37 | Mimic Module | Tricky | 0 | — | 50 | — | — | Copies the part in the slot immediately in front of it (the side it faces): same effect, firing mode, cooldown and energy cost. Its own integrity. | A: Balatro Blueprint |
+| R37 | Mimic Module | Tricky | 0 | — | 50 | — | — | Copies the nearest part in front of it (the side it faces) within 20 cells, never a wheel: same effect, firing mode, cooldown and energy cost. Its own integrity. | A: Balatro Blueprint |
 | R38 | Exo-Frame | Tricky, Stats | 0 | — | 80 | — | 4 | Parts mounted on this have one size more range (S → M → L). | M: Hub Frame |
 
 ## 6. Open

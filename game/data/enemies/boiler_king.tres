@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_classes=1 load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/data/ch_enemy_archetype.gd" id="1_arch"]
+
+[resource]
+script = ExtResource("1_arch")
+id = &"boiler_king"
+display_name = "Boiler King"
+tier = &"elite"
+body_id = &"siege_dozer"
+hp = 540
+drive_style = &""
+pool = Dictionary[StringName, int]({&"roller": 1, &"flamethrower": 2, &"molotov": 2, &"water_cannon": 1, &"frost_sprayer": 1, &"cannon": 3, &"rocket_pod": 3, &"thermal_shock_gun": 1, &"incinerator": 3, &"napalm_launcher": 3, &"boiler": 1, &"pressure_valve": 1, &"steam_vent": 1, &"steam_engine": 1, &"inferno_core": 1})
