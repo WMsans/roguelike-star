@@ -375,6 +375,7 @@ func _render_options() -> void:
 		card.custom_minimum_size = Vector2(OPTION_W, OPTION_H)
 		card.size = card.custom_minimum_size
 		card.clicked.connect(_on_option_clicked.bind(index))
+		card.hover_changed.connect(_on_option_hover.bind(card, phase.options[index]))
 		_option_cards.append(card)
 		row.append(card)
 	_place_row(row, ROW_CENTRE_Y)
@@ -435,6 +436,39 @@ func _on_shelf_drag_started() -> void:
 	# A shop or pack item is not sellable, so the slots rim and SELL does not.
 	if bar != null:
 		bar.highlight(null, false)
+
+
+func _on_option_hover(entered: bool, card: ChCard, option: Dictionary) -> void:
+	# A shop or pack option explains how it works above itself; a resource card says it all already.
+	if tooltip == null:
+		return
+	var hint := option_hint(option)
+	if not entered or hint.is_empty():
+		tooltip.hide_tooltip()
+		return
+	tooltip.show_text(_option_text(option), hint, card.get_global_rect(), ChPartTooltip.Side.ABOVE,
+		get_viewport_rect())
+
+
+static func option_hint(option: Dictionary) -> PackedStringArray:
+	# How the two theme stages differ: a shop is free to enter and sells each card at its price; a pack
+	# costs gold up front and gives exactly one card for free.
+	match option.get(&"kind", &""):
+		&"shop":
+			return PackedStringArray([
+				"Free to enter.",
+				"Shows 3 cards, each with its own price.",
+				"Buy as many as you can afford.",
+				"Reroll the offer once for %d gold." % ChPrices.REROLL,
+			])
+		&"pack":
+			return PackedStringArray([
+				"Costs %d gold to open." % ChPrices.PACK,
+				"Shows 3 cards: take ONE of them for free.",
+				"The other cards are lost. No reroll.",
+				"Skipping still spends the %d gold." % ChPrices.PACK,
+			])
+	return PackedStringArray()
 
 
 func _on_shelf_hover(entered: bool, card: ChPartCard) -> void:

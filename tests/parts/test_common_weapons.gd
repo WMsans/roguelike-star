@@ -154,9 +154,10 @@ func test_bayonet_20_at_range() -> void:
 
 
 # A weapon reaches the way its slot faces: turned away from the enemy it hits nothing behind it.
+# The gap leaves the 34-cell Chainsaw's own body clear of the enemy, so only its reach could hit.
 func test_flipped_weapons_do_not_hit_behind() -> void:
 	for id in [&"chainsaw", &"laser"]:
-		var ctx := await duel([[[7], id, true]], [[[0], &"reinforced_frame"]], 60.0)
+		var ctx := await duel([[[7], id, true]], [[[0], &"reinforced_frame"]], 80.0)
 		var foe: ChChariotRuntime = ctx.chariots[1]
 		var before := foe.hp
 		await step(ctx, 0.5, false, true)

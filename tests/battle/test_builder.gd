@@ -18,7 +18,7 @@ const STRUT_MOUNTS: Array = [
 	[[0], &"roller"], [[1], &"roller"], [[2], &"strut"],
 	[[2, 0], &"chainsaw"], [[2, 1], &"flamethrower"]]
 const STRUT_HINGED: Array = [[2], [2, 0], [2, 1]]  # that build's parts, the wheels excepted
-const DRIFT_SPLIT := 0.6  # cells off the layout anchor: a grouped rig's parts sit inside it, a group-0 rig's outside
+const DRIFT_SPLIT := 1.0  # cells off the layout anchor: a grouped rig's parts sit inside it, a group-0 rig's outside
 
 
 func _ground(world: PixelWorld) -> void:
@@ -167,6 +167,37 @@ func test_wheelless_chariot_spawns_and_fires() -> void:
 	_complete()
 
 
+func test_part_mass_reaches_the_physics() -> void:
+	# A part's def mass wins over the mass its art's pixels give, once the body has joined. The
+	# Chainsaw's 34x4 bar is 3.4x the area of its old 10x4 body: without the override that weight tips
+	# the Cutter nose-up and its shots fly over the enemy.
+	var world: PixelWorld = await make_world()
+	_ground(world)
+	var catalog := ChCatalog.load_default()
+	var runtime: ChChariotRuntime = ChChariotBuilder.build(world, _parent(),
+		_mount(&"cutter", [[[0], &"roller"], [[1], &"roller"], [[2], &"chainsaw"]]), catalog, 0,
+		ORIGIN, false)
+	var saw := _part_of(runtime, [2])
+	assert_true(saw != null, "the chainsaw mounted")
+	assert_true(saw.def != null and saw.def.mass > 0.0, "the chainsaw carries its own mass")
+	var joined := 0
+	while joined < JOIN_WAIT_FRAMES and saw.body.get_mass() <= 0.0:
+		await Engine.get_main_loop().process_frame
+		joined += 1
+	world.step(1)
+	var pixels: float = saw.body.get_mass()
+	assert_true(pixels > saw.def.mass + 1.0,
+		"its pixels alone are heavier than the def mass (%.1f vs %.1f)" % [pixels, saw.def.mass])
+	runtime.settle_mass()
+	assert_near(saw.body.get_mass(), saw.def.mass, 0.5, "settle_mass puts the def mass on the joined body")
+	# The same one-shot rule the chassis mass has: a mass set later is never put back.
+	saw.body.mass = 99.0
+	runtime.settle_mass()
+	assert_near(saw.body.get_mass(), 99.0, 0.5, "and a later mass stays, one-shot")
+	world.free()
+	_complete()
+
+
 func test_off_ground_wheel_drives_nothing() -> void:
 	# Review Focus 1's other half: a wheel mounted off the ground still builds and still gets its
 	# motor, so driving must leave the chariot where it stands.
@@ -219,7 +250,7 @@ func test_parts_have_real_sizes() -> void:
 	var catalog := ChCatalog.load_default()
 	for pair in [
 		[&"ice_pick", Vector2i(8, 3)],
-		[&"chainsaw", Vector2i(10, 4)],
+		[&"chainsaw", Vector2i(34, 4)],
 		[&"flamethrower", Vector2i(8, 4)],
 		[&"igniter", Vector2i(4, 4)],
 		[&"rocket_pod", Vector2i(8, 3)],
@@ -279,9 +310,9 @@ func _hinged_drift(runtime: ChChariotRuntime, layout: ChChariotLayout, catalog: 
 
 func test_strut_pair_holds_still() -> void:
 	# Plan Review Focus 4, with real sizes: the strut's two extension slots are 4 cells apart, so the
-	# 10x4 Chainsaw and the 8x4 Flamethrower bolted to them overlap each other by 5 cells, and both
-	# overlap the hull the strut stands on. In one collision group that overlap costs nothing: the rig
-	# still holds its shape and settles rather than shoving its own parts off the hull.
+	# 34x4 Chainsaw and the 8x4 Flamethrower bolted to them overlap each other, and both overlap the
+	# hull the strut stands on. In one collision group that overlap costs nothing: the rig still holds
+	# its shape and settles rather than shoving its own parts off the hull.
 	# The control is the same build at the far end of the arena with every body put back in group 0, the
 	# way it was before build() wrote side + 1: that rig has no group to hide its own overlaps, and it
 	# comes apart. Same world, same 180 ticks, so the only difference is the group.
@@ -314,9 +345,11 @@ func test_strut_pair_holds_still() -> void:
 		rotations.append(runtime.chassis.global_rotation)
 	# A hinged part (the builder limits its hinge to one angle) that has moved off its layout anchor was
 	# pushed out of the build. Measured at rest on the Wedge Cutter (strut at slot 2, (-6,-3)), in one
-	# group: strut 0.25, Chainsaw 0.38, Flamethrower 0.30 cells. The control rig's same three read 1.03,
-	# 0.73 and 1.61 once the group is off, so what the split below measures is the collision group, not
-	# just the sizes. (On the old 30x10 box Cutter the two sides read 0.71-1.37 and 2.09-3.43, split at 1.5.)
+	# group: strut 0.45, Chainsaw 0.70, Flamethrower 0.11 cells. The control rig's same three read 1.81,
+	# 1.69 and 4.79 once the group is off, so what the split below measures is the collision group, not
+	# just the sizes. The Chainsaw's long light bar swings a little further on its hinge than the old
+	# 10x4 body did, which is what the 1.0 split leaves room for. (On the old 30x10 box Cutter the two
+	# sides read 0.71-1.37 and 2.09-3.43, split at 1.5.)
 	for pair in _hinged_drift(runtime, layout, catalog):
 		assert_true(pair[1] < DRIFT_SPLIT,
 			"%s still sits %.2f cells from its layout anchor" % [pair[0], pair[1]])

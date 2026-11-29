@@ -34,6 +34,7 @@ var bonus_damage: int = 0  # flat damage this part adds to its own hits, for the
 var fire_cells_per_hit: int = 0  # fire cells a hit from this part spawns on its target (U30)
 var statuses := ChStatuses.new()  # the nine stacking statuses
 var broken: bool = false  # set by ChChariotRuntime.break_part (Task 10)
+var mass_settled: bool = false  # settle_mass has applied the def's own mass
 # shortcut: body stays loose-typed on purpose; Task 9 is the only caller that hands a real
 # PixelRigidBody, and a : PixelRigidBody annotation rejects the fake bodies the tests use.
 var body: Object = null  # the PixelRigidBody this part hangs on (Task 9 attaches it)

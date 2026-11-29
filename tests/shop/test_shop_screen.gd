@@ -326,6 +326,51 @@ func test_shelf_hover_shows_the_part_tooltip() -> void:
 	_complete()
 
 
+func test_option_hover_explains_shop_and_pack() -> void:
+	# Hovering a shop or pack option says how that stage works; a resource card needs no hint.
+	var screen := _screen()
+	screen.phase.options.clear()
+	screen.phase.options.append({&"kind": &"shop", &"theme": &"weapon", &"resource": &""})
+	screen.phase.options.append({&"kind": &"pack", &"theme": &"fire", &"resource": &""})
+	screen.phase.options.append({&"kind": &"resource", &"theme": &"", &"resource": &"gold"})
+	screen._render_stage()
+	var cards := screen._option_cards
+	cards[0].mouse_entered.emit()
+	assert_true(screen.tooltip.visible, "hovering a shop option shows a hint")
+	assert_eq(screen.tooltip.name_label().text, "Weapon shop", "titled with the option")
+	assert_true(screen.tooltip.bullets_label().bbcode.contains("Buy as many"),
+		"and says each card is bought at its price")
+	cards[0].mouse_exited.emit()
+	assert_true(not screen.tooltip.visible, "leaving it hides the hint")
+	cards[1].mouse_entered.emit()
+	assert_eq(screen.tooltip.name_label().text, "Fire pack", "a pack option is titled too")
+	assert_true(screen.tooltip.bullets_label().bbcode.contains("take ONE"),
+		"and says only one card is taken")
+	cards[1].mouse_exited.emit()
+	cards[2].mouse_entered.emit()
+	assert_true(not screen.tooltip.visible, "a resource option shows no hint")
+	_complete()
+
+
+func test_shop_options_outnumber_packs() -> void:
+	# Most theme cards are shops: packs are the rarer pick.
+	var shops := 0
+	var packs := 0
+	for seed in 30:
+		var catalog := ChCatalog.load_default()
+		var phase := ChShopPhase.new(ChRun.start(seed, catalog), catalog)
+		while not phase.done():
+			for option in phase.options:
+				if option[&"kind"] == &"shop":
+					shops += 1
+				elif option[&"kind"] == &"pack":
+					packs += 1
+			phase.next()
+	assert_true(packs > 0, "packs still appear")
+	assert_true(shops > packs * 2, "and shops appear far more often (%d shops, %d packs)" % [shops, packs])
+	_complete()
+
+
 func test_minimal_hud() -> void:
 	var screen := _screen()
 	var labels: Array[Label] = []

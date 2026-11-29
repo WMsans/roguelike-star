@@ -35,6 +35,10 @@ var reach: float = 0.0
 var charges: int = -1  # -1 = unlimited
 var extension_slots: PackedVector2Array = []  # relative to the part anchor, +x = facing
 var size: Vector2i = Vector2i(1, 1)  # cells
+# 0 keeps the mass the art's pixels give (area x the material's density). A positive number is the
+# whole body's mass instead, set on the joined body after it enters the world (settle_mass): a part
+# whose collider grew without its weight growing with it, like the Chainsaw's long bar.
+var mass: float = 0.0
 var color: Color = Color(0.8, 0.8, 0.8)
 # The part's pixel art, facing +x; null draws the flat placeholder. Its opaque pixels must be the
 # placeholder's (the box, or the wheel's disc): the body's mass and shape come from them.

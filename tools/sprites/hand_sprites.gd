@@ -30,10 +30,10 @@ const SPRITES := {
 		"gBBBBBBsWW",
 		".ddddddss."]],
 	&"cutter_chainsaw": [{"k": "1a1c2c", "O": "ef7d57", "y": "ffcd75", "r": "b13e53", "d": "333c57", "h": "c2d3dc", "m": "94b0c2", "x": "1a1c2c"}, [
-		".OO..h.h..",
-		"OyOdhhhhhm",
-		"OOrdmmmmm.",
-		".rr..m.m.."]],
+		"..hhhhhhh.....yOOOOy.h.h.h.h.h.h.h",
+		".hrrrrrrrd...yyOOOOrdhhhhhhhhhhhhh",
+		".hrrrrrrrd...rrOOOOrdmmmmmmmmmmmm.",
+		"..rrrrrrr.....rOOOOd.m.m.m.m.m.m.m"]],
 	&"flamethrower": [{"k": "1a1c2c", "y": "ffcd75", "O": "ef7d57", "r": "b13e53", "h": "94b0c2", "d": "333c57", "f": "ffcd75"}, [
 		".yO.....",
 		"yOOrhhhf",

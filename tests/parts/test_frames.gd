@@ -260,10 +260,11 @@ func test_two_mimics_do_nothing() -> void:
 
 
 # U86: a melee weapon on the turret strikes forward and back, half each way, so one enemy in front of
-# it takes one half, not two.
+# it takes one half, not two. The gap keeps the Chainsaw's 34-cell body clear of the enemy, so the
+# backward strike finds nothing and only the forward one lands.
 func test_turret_melee_hits_the_enemy_in_front_once() -> void:
 	var ctx := await duel([[[7], &"turret_mount"], [[7, 0], &"chainsaw"]],
-		[[[7], &"turret_mount"], [[7, 0], &"strut"]], 60.0)
+		[[[7], &"turret_mount"], [[7, 0], &"strut"]], 80.0)
 	var foe: ChChariotRuntime = ctx.chariots[1]
 	var before := foe.hp
 	await step(ctx, TICK, false, true)

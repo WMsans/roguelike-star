@@ -96,6 +96,34 @@ func show_part(def_in: ChPartDef, anchor: Rect2, side: ChPartTooltip.Side, bound
 		_pool[i].visible = false
 	visible = true
 	restack()
+	_pop(was_hidden)
+
+
+func show_text(title: String, lines: PackedStringArray, anchor: Rect2, side: ChPartTooltip.Side,
+		bounds: Rect2) -> void:
+	# A plain hint in the same main box: a title and bullets, no cost line and no keyword boxes. Used
+	# for things that are not parts, like the shop stage's option cards.
+	var was_hidden := not visible
+	def = null
+	_anchor = anchor
+	_side = side
+	_bounds = bounds
+	_name.text = title
+	_line.text = ""
+	_line.visible = false
+	var bullets := PackedStringArray()
+	for line in lines:
+		bullets.append("• " + line)
+	_bullets.bbcode = "\n".join(bullets)
+	_keys.clear()
+	for box in _pool:
+		box.visible = false
+	visible = true
+	restack()
+	_pop(was_hidden)
+
+
+func _pop(was_hidden: bool) -> void:
 	var shown := boxes()
 	for i in shown.size():
 		var box := shown[i]

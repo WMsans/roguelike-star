@@ -112,14 +112,24 @@ func drive(direction: float) -> void:
 
 func settle_mass() -> void:
 	# A pixel body joins with its pixels' mass (the engine reads props.mass at join only for a
-	# texture-less box), so the def's mass is set once, on the first call after the chassis has
-	# joined (set_mass on a joined body rescales its mass data, inertia with it). One-shot: anything
-	# that changes the chassis mass later (a part loss, a payoff) is never put back.
-	if _mass_settled or body_def == null or body_def.mass <= 0.0 or not is_instance_valid(chassis):
-		return
-	if chassis.get_mass() > 0.0:
+	# texture-less box), so a def's mass is set once, on the first call after that body has joined
+	# (set_mass on a joined body rescales its mass data, inertia with it). One-shot: anything that
+	# changes a mass later (a part loss, a payoff) is never put back.
+	if not _mass_settled and body_def != null and body_def.mass > 0.0 \
+			and is_instance_valid(chassis) and chassis.get_mass() > 0.0:
 		chassis.mass = body_def.mass
 		_mass_settled = true
+	# A part's def mass, the same one-shot: a part whose collider is bigger than its weight (the
+	# Chainsaw's long bar) keeps the cart's balance where its old body had it.
+	for part in parts:
+		if part.mass_settled or part.broken or part.def == null or part.def.mass <= 0.0:
+			continue
+		# A fake body stands in for a PixelRigidBody in tests; it has no mass and no join to wait for.
+		if not part.body is PixelRigidBody or not is_instance_valid(part.body) \
+				or part.body.get_mass() <= 0.0:
+			continue
+		part.body.mass = part.def.mass
+		part.mass_settled = true
 
 func is_dead() -> bool:
 	return hp <= 0

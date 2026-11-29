@@ -80,7 +80,7 @@ func test_seed_7_shop_and_modifiers_do_not_move() -> void:
 		"seed 7's modifiers")
 	assert_eq(ChShopPhase.new(run, _catalog).options, [
 		{&"kind": &"shop", &"theme": &"acid", &"resource": &""},
-		{&"kind": &"pack", &"theme": &"passive", &"resource": &""},
+		{&"kind": &"shop", &"theme": &"passive", &"resource": &""},
 		{&"kind": &"resource", &"theme": &"", &"resource": &"gold"}] as Array[Dictionary], "seed 7's first shop")
 	_complete()
 

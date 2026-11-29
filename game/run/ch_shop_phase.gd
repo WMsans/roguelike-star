@@ -29,6 +29,7 @@ const THEMES := {
 const MIN_MATCHING := 3  # the spec's threshold for a theme appearing at all
 const RESOURCE_GOLD := 4  # the extra gold card
 const RESOURCE_HP := 100  # the revive health card, added to max HP for the rest of the run
+const PACK_CHANCE := 0.2  # each theme card is a pack this often, otherwise a shop
 
 var run: ChRun = null
 var catalog: ChCatalog = null
@@ -206,7 +207,7 @@ func next() -> void:
 
 func _roll_options() -> void:
 	# Cards 1 and 2 are themes the previous stage did not offer, never the same theme twice; card 3 is a
-	# resource. Which of the two theme cards is a shop and which a pack is the draw's call.
+	# resource. Each theme card is a pack with PACK_CHANCE, otherwise a shop.
 	var pool := available_themes()
 	if pool.size() < 2:
 		# shortcut: with two themes or fewer in play there is no way to show two different ones. The
@@ -223,7 +224,7 @@ func _roll_options() -> void:
 	var deck: Array[StringName] = fresh.duplicate()
 	for i in 2:
 		var theme: StringName = deck.pop_at(run.rng.randi_range(0, deck.size() - 1))
-		var kind: StringName = &"shop" if run.rng.randf() < 0.5 else &"pack"
+		var kind: StringName = &"pack" if run.rng.randf() < PACK_CHANCE else &"shop"
 		options.append({&"kind": kind, &"theme": theme, &"resource": &""})
 	options.append({
 		&"kind": &"resource",
