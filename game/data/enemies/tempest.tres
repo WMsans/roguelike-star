@@ -9,5 +9,5 @@ display_name = "Tempest"
 tier = &"boss"
 body_id = &"dozer"
 hp = 700
-drive_style = &"kiter"
+drive_style = &""
 pool = Dictionary[StringName, int]({&"roller": 1, &"zap_gun": 2, &"frost_sprayer": 2, &"water_cannon": 2, &"smoke_bomb": 1, &"tesla_coil": 2, &"chain_lightning": 2, &"cryo_cannon": 2, &"gust_cannon": 2, &"turbine": 1, &"lightning_bolt": 2, &"absolute_zero": 2, &"storm_core": 1, &"stormfront": 1, &"toxic_tempest": 1})

@@ -9,5 +9,5 @@ display_name = "Acid Monk"
 tier = &"normal"
 body_id = &"dozer"
 hp = 700
-drive_style = &"kiter"
+drive_style = &""
 pool = Dictionary[StringName, int]({&"sticky_tire": 1, &"acid_squirter": 2, &"cannon": 2, &"acid_dripper": 1, &"acid_cannon": 2, &"etching_ray": 2, &"sinkhole_flask": 1, &"acid_gas_vent": 1, &"corroder": 1, &"universal_solvent": 1, &"matter_eater": 2})

@@ -425,30 +425,77 @@ below is the one to read. Values are the Task 7 runs (the parts retirement, the 
 `mirror`: the player side wins 15 of 100 and the enemy 22 (63 draws), so the double knock-out still
 goes to the enemy (see the handoff). `matrix-never` (the player never presses) no longer wins 0.
 
-## Fight-0 HP ramp (Task 7)
+## Archetype tuning, first pass (2026-11-29)
 
-`ChRun.FIRST_HP` is the cook's HP at fight 0 and `dozer_cook.tres`'s `max_hp` is the same number, so
-the two move together. Measured with `tools/balance/run.sh --suite smoke`: the starting kit (Cutter,
-a Roller on each wheel slot, the Chainsaw on `[2]`, `press.player: ai`) against the cook over seeds
-1-10. Aim: the kit wins 6-8 of 10.
+Rules: HP first, then drive style and body, then the pool; never a part's numbers. A player build is one
+build per target (parts-list §2) on a Corsair with no shop HP, so the rates compare archetypes and builds
+with each other; they are not a run's win rate.
 
-| cook HP | wins of 10 | mean fight s | verdict |
-|---|---|---|---|
-| 1500 | 0 | 35.9 | the old cook's HP, kept for one run: the kit cannot finish it |
-| 1200 | 0 | 35.6 | |
-| 1100 | 0 | 35.9 | |
-| 1000 | 1 | 35.6 | |
-| 900 | 2 | 35.1 | |
-| 800 | 3 | 34.2 | |
-| 700 | 7 | 29.7 | **kept** |
-| 600 | 10 | 25.3 | the cook dies before it can use its parts |
-| 500 | 10 | 22.4 | |
-| 400 | 10 | 20.0 | |
-| 300 | 10 | 18.2 | |
-| 250 | 10 | 16.5 | |
-| 200 | 10 | 13.0 | |
-| 150 | 10 | 9.4 | |
-| 100 | 10 | 7.1 | |
+**The 16 at their tier's fight, 48 fights each** (player wins / losses / draws; mean seconds flipped):
 
-`LAST_HP` keeps the old ramp's top (1500, reached at the last elite; the boss is x1.5): the smoke
-suite measures fight 0 only, and a built run's fight 8 is not something it can measure.
+| archetype | HP | W / L / D | win rate | player / enemy flipped s |
+|---|---|---|---|---|
+| piledriver | 550 | 7 / 26 / 15 | 0.15 | 0 / 1 |
+| boiler_king | 450 | 9 / 10 / 29 | 0.19 | 6 / 0 |
+| last_dance | 550 | 9 / 21 / 18 | 0.19 | 7 / 3 |
+| furnace_lord | 400 | 12 / 29 / 7 | 0.25 | 5 / 5 |
+| tempest | 700 | 12 / 19 / 17 | 0.25 | 39 / 2 |
+| thorn_queen | 550 | 12 / 13 / 23 | 0.25 | 9 / 4 |
+| battering_ram | 550 | 13 / 19 / 16 | 0.27 | 4 / 4 |
+| longshot | 650 | 13 / 26 / 9 | 0.27 | 38 / 12 |
+| sawmill | 500 | 16 / 27 / 5 | 0.33 | 11 / 2 |
+| oil_baron | 700 | 17 / 30 / 1 | 0.35 | 5 / 0 |
+| frost_warden | 700 | 18 / 4 / 26 | 0.38 | 31 / 13 |
+| acid_monk | 700 | 20 / 22 / 6 | 0.42 | 32 / 12 |
+| bulwark | 650 | 20 / 16 / 12 | 0.42 | 13 / 3 |
+| gale_rider | 700 | 27 / 15 / 6 | 0.56 | 33 / 1 |
+| sapper | 700 | 27 / 18 / 3 | 0.56 | 1 / 0 |
+| storm_caller | 1000 | 36 / 9 / 3 | 0.75 | 16 / 0 |
+
+**The 16 builds, 48 fights each:**
+
+| build | W / L / D | win rate |
+|---|---|---|
+| steam | 8 / 16 / 24 | 0.17 |
+| gale | 13 / 22 / 13 | 0.27 |
+| shock_chain | 14 / 24 / 10 | 0.29 |
+| grinder | 14 / 17 / 17 | 0.29 |
+| overclock | 14 / 25 / 9 | 0.29 |
+| reactor | 14 / 26 / 8 | 0.29 |
+| inferno | 15 / 29 / 4 | 0.31 |
+| deep_freeze | 16 / 7 / 25 | 0.33 |
+| thorns | 16 / 20 / 12 | 0.33 |
+| merchant | 17 / 20 / 11 | 0.35 |
+| last_stand | 17 / 19 / 12 | 0.35 |
+| sniper | 19 / 13 / 16 | 0.40 |
+| rammer | 20 / 13 / 15 | 0.42 |
+| fortress | 23 / 18 / 7 | 0.48 |
+| demolition | 23 / 16 / 9 | 0.48 |
+| acid_eater | 25 / 19 / 4 | 0.52 |
+
+**Values tried** (player win rate over the same 48 fights; the weak tier is the starting kit, 10 fights):
+
+| archetype | tried | result |
+|---|---|---|
+| frost_warden, acid_monk, longshot, gale_rider, tempest | Dozer `kiter` | the hull lay flipped 36-49 s of about 52 s |
+| the same five | Dozer, empty style | **kept**: 0.38, 0.42, 0.27, 0.56, 0.25; enemy flipped 1-13 s |
+| furnace_lord | 700 / **400** | 0.00 (flagged) / 0.25 |
+| boiler_king | 750 / 400 / 450 + cannon, rocket_pod / 550 + incinerator, napalm_launcher / **450, same pool** | 0.02 (flagged) / 0.15 / 0.10 / 0.12 / see table |
+| last_dance | 700 / **550** | 0.08 / 0.19 |
+| piledriver | 750 / **550** | 0.10 / 0.15 |
+| sawmill | 700 / **500** | 0.13 / 0.33 |
+| thorn_queen | 700 / **550** | 0.17 / 0.25 |
+| battering_ram | 700 / **550** | 0.19 / 0.27 |
+| storm_caller | 700 / 900 / **1000** | 0.94 / 0.81 / 0.75 |
+| scrap_rat | Cutter brawler 700, 500, 350 | 2, 3, 4 of 10: both wedges climb and flip |
+| scrap_rat | Cutter empty 500, 400, 350; Dozer brawler 600 | 4, 4, 4; 7 (flipped 25 s) |
+| scrap_rat | Corsair brawler 550, 450, **350** | 2, 4, 5 of 10 |
+| puddle_jumper | Dozer kiter 700, 550, 450; Dozer empty 550 | 5, 5, 5; 4 of 10 (30 s flipped) |
+| puddle_jumper | Corsair kiter 700, 450; Corsair empty **450** | 5, 6; 6 of 10 |
+| bottle_cook | 700, 650, **600** | 6, 6, 6 of 10 |
+
+Open:
+- **Frost locks both sides.** Freeze on the body stops energy regen, so a fight with many frost cells
+  ends as two chariots with no energy. It is most of the draws of boiler_king, frost_warden and the
+  deep_freeze and steam builds. It is a part and status question, so it was left alone here.
+- **Flipping decides fights** on the Dozer and Cutter. The weak tier is all Corsairs because of it.

@@ -8,6 +8,6 @@ id = &"piledriver"
 display_name = "Piledriver"
 tier = &"elite"
 body_id = &"corsair"
-hp = 750
+hp = 550
 drive_style = &"brawler"
 pool = Dictionary[StringName, int]({&"bigfoot": 1, &"spiked_wheel": 1, &"chainsaw": 2, &"drill": 2, &"stinger": 2, &"reinforced_frame": 1, &"heavy_grinder": 2, &"rotary_drill": 2, &"ram_spike": 1, &"harpoon": 1, &"wrecking_gear": 1, &"meshing_gearbox": 1, &"bloodsaw": 2})

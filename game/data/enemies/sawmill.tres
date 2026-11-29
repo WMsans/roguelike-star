@@ -8,6 +8,6 @@ id = &"sawmill"
 display_name = "Sawmill"
 tier = &"normal"
 body_id = &"corsair"
-hp = 700
+hp = 500
 drive_style = &"brawler"
 pool = Dictionary[StringName, int]({&"roller": 1, &"chainsaw": 2, &"drill": 2, &"spinning_blade": 2, &"sharpener": 1, &"buzzsaw_arm": 2, &"heavy_grinder": 2, &"rotary_drill": 2, &"hot_teeth": 1, &"gear_train": 1, &"overdrive_clutch": 1, &"bloodsaw": 2, &"meshing_gearbox": 1})

@@ -8,6 +8,6 @@ id = &"bottle_cook"
 display_name = "Bottle Cook"
 tier = &"weak"
 body_id = &"corsair"
-hp = 700
+hp = 600
 drive_style = &""
 pool = Dictionary[StringName, int]({&"roller": 1, &"molotov": 2, &"flamethrower": 2, &"rocket_pod": 2, &"igniter": 1, &"shield_generator": 1, &"smoke_bomb": 1})

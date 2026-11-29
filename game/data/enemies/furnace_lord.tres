@@ -8,6 +8,6 @@ id = &"furnace_lord"
 display_name = "Furnace Lord"
 tier = &"boss"
 body_id = &"corsair"
-hp = 700
+hp = 400
 drive_style = &"brawler"
 pool = Dictionary[StringName, int]({&"roller": 1, &"flamethrower": 2, &"molotov": 2, &"igniter": 1, &"steel_plate": 1, &"incinerator": 2, &"napalm_launcher": 2, &"oil_sprayer": 1, &"heat_shield": 1, &"thermal_plating": 1, &"rampart": 1, &"inferno_core": 1, &"eternal_flame": 1, &"pyre": 1, &"citadel": 1})
