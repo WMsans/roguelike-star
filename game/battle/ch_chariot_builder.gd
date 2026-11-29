@@ -25,6 +25,8 @@ static func build(world: PixelWorld, parent: Node, layout: ChChariotLayout, cata
 	# The two run counts a battle reads (U68's Collector's Shelf, R29's Golden Gear).
 	runtime.inventory_count = layout.inventory_count
 	runtime.parts_sold = layout.parts_sold
+	runtime.title = layout.title
+	runtime.drive_style = layout.drive_style
 	# One collision group per chariot (Task 1): two bodies with an equal non-zero group never collide,
 	# so a part that overlaps its own hull or another part costs nothing, while terrain, projectiles
 	# and the other chariot (whose group is side + 1 too) still hit every body here.

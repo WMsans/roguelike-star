@@ -10,8 +10,7 @@ func modify_hit(ctx: ChBattleContext, hit: Dictionary) -> void:
 		hit["bonus"] = int(hit["bonus"]) + BONUS
 
 func modify_stat(ctx: ChBattleContext, target: Object, stat: StringName, value: float) -> float:
-	if target == null or target != _front_part(ctx, "weapon"):
+	# The stat is read first: _front_part asks for this part's range, which is a stat of its own.
+	if stat != ChBattleContext.STAT_COOLDOWN or target == null or target != _front_part(ctx, "weapon"):
 		return value
-	if stat == ChBattleContext.STAT_COOLDOWN:
-		return value + COOLDOWN
-	return value
+	return value + COOLDOWN

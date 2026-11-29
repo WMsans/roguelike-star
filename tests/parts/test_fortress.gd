@@ -154,3 +154,20 @@ func test_citadel_soaks_with_the_body_block() -> void:
 	assert_eq(body.statuses.count(ChStatuses.BLOCK), 70, "the 30 spends the body's Block")
 	assert_eq(frame.integrity, integrity, "and the part takes no wear behind it")
 	_complete()
+
+
+# R14: the body's Block is first, and the struck part's own Block soaks what is left.
+func test_citadel_then_the_parts_own_block() -> void:
+	var ctx := await duel([[[6], &"citadel"], [[7], &"reinforced_frame"]])
+	var body: ChChariotRuntime = ctx.chariots[0]
+	var frame := of(ctx, 0, &"reinforced_frame")
+	ctx.give_status(body, ChStatuses.BLOCK, 10)
+	ctx.give_status(frame, ChStatuses.BLOCK, 30)
+	var hp := body.hp
+	var absorbed := sink(ctx, ChEvent.BLOCK_ABSORBED)
+	ctx.deal_hit(of(ctx, 1, WHEEL_ID), frame.body, 30)
+	assert_eq(body.hp, hp, "nothing got past the two Blocks")
+	assert_eq(body.statuses.count(ChStatuses.BLOCK), 0, "the body's 10 went first")
+	assert_eq(frame.statuses.count(ChStatuses.BLOCK), 10, "then 20 of the part's 30")
+	assert_eq(absorbed.map(func(e): return e.data["amount"]), [10, 20], "each holder announces its share")
+	_complete()

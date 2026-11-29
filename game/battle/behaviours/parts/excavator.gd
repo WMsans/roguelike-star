@@ -15,6 +15,7 @@ const DIG_SECONDS := 0.5
 
 var _next := DIG_SECONDS  # ctx.time the next cut is due
 var _depth := 0  # cells below the anchor the column has reached
+var _column := 0  # the x the column is at
 
 func continuous_tick(ctx: ChBattleContext) -> bool:
 	return _strike(ctx)
@@ -27,8 +28,12 @@ func process(ctx: ChBattleContext, _delta: float) -> void:
 	_next = ctx.time + DIG_SECONDS
 	if ctx.world == null:
 		return
-	_depth += DIG_STEP
 	var at := Vector2i(part.anchor_world())
+	# Fresh ground, or a column past the arena's floor (sand has had time to fall back in): start over.
+	if absi(at.x - _column) > DIG_RADIUS or at.y + _depth >= ctx.world.arena.end.y:
+		_column = at.x
+		_depth = 0
+	_depth += DIG_STEP
 	# Every row of the cut is a blast centre in each of the column's cells, so the rows a cut adds
 	# always clear and the next cut picks up where this one stopped.
 	for dx in range(-DIG_RADIUS, DIG_RADIUS + 1):

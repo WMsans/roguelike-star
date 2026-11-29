@@ -190,7 +190,7 @@ func show_state(player: ChChariotRuntime, enemy: ChChariotRuntime, volley_cost: 
 	player_hp.text = _hp_text(player)
 	player_bar.value = _hp_percent(player)
 	_energy(player.energy, volley_cost)
-	enemy_name.text = enemy.body_def.display_name
+	enemy_name.text = enemy.title if enemy.title != "" else enemy.body_def.display_name
 	enemy_hp.text = _hp_text(enemy)
 	enemy_bar.value = _hp_percent(enemy)
 

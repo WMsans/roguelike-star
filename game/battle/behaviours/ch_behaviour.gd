@@ -41,8 +41,8 @@ func continuous_tick(ctx: ChBattleContext) -> bool:
 # PixelRigidBody's per-body hit signal only fires on contact begin, so reach is measured geometrically
 # instead (the brief's call). These read `part`, the part this behaviour drives, so a weapon measures
 # from its own mount.
-# The box the swing measures: reach cells out from the part's own edge along facing(), as tall as the
-# part. A cell at (x, y) spans x .. x + 1, so the part's edge sits half a cell out from its anchor, and
+# The box the swing measures: the part's own footprint plus reach cells out from its edge along
+# facing(), as tall as the part. Nothing behind the part is in it: a part fires the way its slot faces. A cell at (x, y) spans x .. x + 1, so the part's edge sits half a cell out from its anchor, and
 # the part's own extent is def.size in cells. A negative `reach` keeps def.reach, so every caller that
 # gives no override is unchanged; a weapon whose row leaves the Rng cell empty passes its own length.
 func _reach_box(reach := -1.0) -> Rect2:
@@ -52,11 +52,13 @@ func _reach_box(reach := -1.0) -> Rect2:
 	var along := absf(dir.x) * size.x + absf(dir.y) * size.y
 	var across := absf(dir.x) * size.y + absf(dir.y) * size.x
 	var cells := part.def.reach if reach < 0.0 else reach
-	var half_along := cells + 0.5 + 0.5 * along
+	var half_back := 0.5 * along
+	var half_front := cells + 0.5 + 0.5 * along
+	var half_along := 0.5 * (half_back + half_front)
 	var half_across := 0.5 * across
 	var span := Vector2(absf(dir.x) * half_along + absf(dir.y) * half_across,
 		absf(dir.y) * half_along + absf(dir.x) * half_across)
-	var at := part.anchor_world()
+	var at := part.anchor_world() + dir * 0.5 * (half_front - half_back)
 	return Rect2(at - span, span * 2)
 
 # The live bodies in the fight, as [chariot, body, box] entries: each chariot's chassis plus its
@@ -276,25 +278,26 @@ func _enemy_parts(ctx: ChBattleContext, tag: StringName = "") -> Array[ChPartRun
 		out.append(other)
 	return out
 
-# The nearest enemy body in this part's reach box, as its body.
+# "Deal N damage" with no geometry word: straight to the enemy hull, whatever the distance.
 func _hit_enemy_body(ctx: ChBattleContext, damage: int) -> void:
-	var target := _nearest_enemy_body(ctx, _reach_box())
-	if target != null:
-		ctx.deal_hit(part, target, damage)
+	var foe := ctx.enemy_of(part)
+	if foe != null and foe.chassis != null and is_instance_valid(foe.chassis):
+		ctx.deal_hit(part, foe.chassis, damage)
 
 # The base links nothing: a behaviour that links two parts overrides this.
 func links(ctx: ChBattleContext, a: Object, b: Object) -> bool:
 	return false
 
-# The nearest own part in `direction` (+1 ahead, -1 behind) along facing, or null.
+# The nearest neighbour in `direction` (+1 ahead, -1 behind) along facing, or null. Nearest is by
+# distance, so a wheel a little ahead but well below never stands in for the part in the next slot.
 func _nearest_in_direction(ctx: ChBattleContext, tag: StringName = "", direction: float = 1.0) -> ChPartRuntime:
 	var best: ChPartRuntime = null
 	var best_d := 0.0
 	var anchor := part.anchor_world()
 	var facing := part.facing()
-	for other in _own_parts(ctx, tag):
-		var d := (other.anchor_world() - anchor).dot(facing)
-		if d * direction > 0 and (best == null or absf(d) < best_d):
+	for other in _neighbours(ctx, tag):
+		var to := other.anchor_world() - anchor
+		if to.dot(facing) * direction > 0.0 and (best == null or to.length() < best_d):
 			best = other
-			best_d = absf(d)
+			best_d = to.length()
 	return best

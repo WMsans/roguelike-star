@@ -255,3 +255,78 @@ func test_no_hold_without_continuous_parts() -> void:
 	var rig := _rig([_part_with(_weapon(10.0))], 20.0, 20.0)
 	assert_true(not ChEnemyAI.should_hold(rig, 2.0, HALF), "a cooldown-only rig never holds")
 	_complete()
+
+
+# A weapon that fires a projectile has no reach of its own; a proximity range copied into it would
+# make the enemy close to 12 cells before it fires.
+func test_only_held_and_melee_weapons_carry_reach() -> void:
+	for def in ChCatalog.load_default().parts.values():
+		if def.mode == ChPartDef.MODE_COOLDOWN and not def.tags.has("melee"):
+			assert_near(def.reach, 0.0, 0.001, "%s has no reach" % def.id)
+	_complete()
+
+
+# A projectile weapon has no reach of its own, so the driver closes to SHOT_RANGE, where a lob lands
+# and a straight shot hits; a chariot with no weapon still has nowhere to be.
+func test_shot_range_for_projectile_weapons() -> void:
+	assert_near(ChEnemyAI.reach(_rig([_part(&"rocket_pod")], 20.0, 20.0)), 50.0, 0.001, "a lone rocket")
+	assert_near(ChEnemyAI.reach(_rig([_part(&"tnt_launcher")], 20.0, 20.0)), 50.0, 0.001,
+		"a weapon whose crate does the damage counts too")
+	assert_near(ChEnemyAI.reach(_rig([_part(&"rocket_pod"), _part(&"chainsaw")], 20.0, 20.0)), 24.0, 0.001,
+		"the shorter reach wins")
+	assert_true(is_inf(ChEnemyAI.reach(_rig([_part(&"shield_generator")], 20.0, 20.0))), "no weapon")
+	var broken := _part(&"rocket_pod")
+	broken.broken = true
+	assert_true(is_inf(ChEnemyAI.reach(_rig([broken], 20.0, 20.0))), "a broken one is out")
+	_complete()
+
+
+# Juggernaut makes a driving chariot's volley free: a free volley is still a volley.
+func test_free_volley_is_pressed() -> void:
+	var rocket := _part(&"rocket_pod")
+	rocket.cost = 0
+	var rig := _rig([rocket], 20.0, 10.0)
+	assert_true(ChEnemyAI.should_press(rig, 100.0, HALF), "a ready free rocket facing the target")
+	rocket.cooldown_left = 1.0
+	assert_true(not ChEnemyAI.should_press(rig, 100.0, HALF), "nothing ready is still a dud")
+	_complete()
+
+
+# The layout's drive style beats the body's; &"body", the default, defers to it.
+func test_layout_style_beats_the_body() -> void:
+	var rig := _rig([], 20.0, 20.0)
+	rig.body_def = ChCatalog.load_default().body(&"corsair")
+	assert_eq(rig.style(), &"brawler", "the default is the body's own")
+	rig.drive_style = &"kiter"
+	assert_eq(rig.style(), &"kiter", "a set style wins")
+	rig.drive_style = &""
+	assert_eq(rig.style(), &"", "and an empty one really is empty")
+	_complete()
+
+
+# A weapon that only freezes still has a reach to close to; a Fan is no weapon.
+func test_a_damageless_weapon_has_reach() -> void:
+	assert_near(ChEnemyAI.reach(_rig([_part(&"freeze_ray")], 20.0, 20.0)), 80.0, 0.001, "the Freeze Ray")
+	assert_true(is_inf(ChEnemyAI.reach(_rig([_part(&"fan")], 20.0, 20.0))), "the Fan")
+	_complete()
+
+
+# Reach is from the part's own edge, so a beam at the back of the hull has to close by that much more.
+func test_reach_is_measured_from_the_hulls_front() -> void:
+	var flame := _part(&"flamethrower")
+	flame.body.global_position = Vector2(-20.0, 0.0)
+	var rig := _rig([flame], 20.0, 20.0)
+	assert_near(ChEnemyAI.front_gap(flame, 0.0, 26.0), 26.0 + 20.0 - 0.5 * flame.def.size.x, 0.001,
+		"the hull's nose is this far ahead of the part's edge")
+	assert_near(ChEnemyAI.reach(rig, 0.0, 26.0), 0.0, 0.001, "30 cells of flame fall short of the nose")
+	flame.body.global_position = Vector2(22.0, 0.0)
+	assert_near(ChEnemyAI.reach(rig, 0.0, 26.0), 30.0, 1.0, "a front mount keeps all of it")
+	_complete()
+
+
+# Motors off, a chariot rolls on: closing at speed it stops early by what it will coast.
+func test_decide_stops_early_by_the_coast() -> void:
+	assert_eq(ChEnemyAI.decide(0.0, 100.0, 50.0, 26.0, 17.0, &"", 0.0), 1.0, "100 is outside 93")
+	assert_eq(ChEnemyAI.decide(0.0, 100.0, 50.0, 26.0, 17.0, &"", 30.0), 0.0, "but a 30-cell coast gets there")
+	assert_eq(ChEnemyAI.decide(0.0, 100.0, 50.0, 26.0, 17.0, &"brawler", 30.0), 1.0, "a brawler never holds")
+	_complete()

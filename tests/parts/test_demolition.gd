@@ -5,8 +5,7 @@ extends ChPartTest
 # The cell parts are asserted on the cells they spawn, the lobs on the EXPLOSION they leave and the
 # HP the enemy paid, and the diggers on the cells they take out. A lob only flies on engine frames,
 # so those tests pass frames = true; the passive listeners stay synchronous.
-# R22's two stat reads only fold through ctx.setup_all, so its tests call it after duel mounted the
-# parts (the amplifier's own setup subscribes nothing, so the second setup call changes nothing).
+# R22's two stat reads only fold through ctx.setup_all, which duel() calls.
 
 # The HP every HIT `source` dealt, in delivery order.
 func _paid(hits: Array, source: Object) -> Array:
@@ -302,7 +301,6 @@ func test_earthquake_collapses_30_by_40_to_hardness_8() -> void:
 # R22: your blasts are one size bigger, on both the part-made and the material path.
 func test_blast_amplifier_one_size_bigger() -> void:
 	var ctx := await duel([[[6], &"blast_amplifier"], [[7], &"dynamite_toss"]], [], 60.0)
-	ctx.setup_all()
 	var toss := of(ctx, 0, &"dynamite_toss")
 	assert_true(toss != null and of(ctx, 0, &"blast_amplifier") != null,
 		"the amplifier and a part to throw the blast mounted")
@@ -333,7 +331,6 @@ func test_blast_amplifier_one_size_bigger() -> void:
 # R22: no HP and no wear from an unowned terrain blast, nor from a blast its own side laid.
 func test_amplifier_ignores_terrain_tnt() -> void:
 	var ctx := await duel([[[7], &"blast_amplifier"]], [], 200.0)
-	ctx.setup_all()
 	var mine: ChChariotRuntime = ctx.chariots[0]
 	var foe: ChChariotRuntime = ctx.chariots[1]
 	var before := mine.hp
@@ -362,7 +359,6 @@ func test_amplifier_ignores_terrain_tnt() -> void:
 # own radius still belongs to the side that laid the first blast.
 func test_amplified_blast_owns_the_stepped_radius() -> void:
 	var ctx := await duel([[[6], &"blast_amplifier"]], [], 200.0)
-	ctx.setup_all()
 	var booms := sink(ctx, ChEvent.EXPLOSION)
 	var at := Vector2i(240, 100)
 	ctx.hazards.own_charge(Rect2i(at, Vector2i(2, 2)), 0)
@@ -376,4 +372,19 @@ func test_amplified_blast_owns_the_stepped_radius() -> void:
 	assert_eq(booms.size(), 2, "the chained blast announced")
 	if booms.size() == 2:
 		assert_eq(booms[1].data.owner, 0, "the chain carries the owner inside the stepped radius")
+	_complete()
+
+
+# U47: the column starts over under the part once it has moved to fresh ground.
+func test_excavator_starts_over_on_fresh_ground() -> void:
+	var ctx := await duel([[[3], &"excavator"]], [], 200.0)
+	var excavator := of(ctx, 0, &"excavator")
+	ctx.chariots[0].energy.cap = 999
+	ctx.chariots[0].energy.value = 999.0
+	await step(ctx, 10.0, false, true)
+	excavator.body.global_position.x += 60.0
+	var anchor := Vector2i(excavator.anchor_world())
+	ctx.world.fill_rect(Rect2i(anchor.x - 1, anchor.y + 2, 3, 3), &"rock")
+	await step(ctx, 1.1, false, true)
+	assert_eq(_count(ctx, &"rock", Rect2i(anchor.x - 1, anchor.y + 2, 3, 3)), 0, "the fresh ground is dug")
 	_complete()

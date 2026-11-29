@@ -19,7 +19,8 @@ func _fired(ctx: ChBattleContext, event: ChEvent) -> void:
 	var fired: ChPartRuntime = event.source
 	if not armed or event.side != part.side or fired == null:
 		return
-	if event.data.get("forced", false):
+	# A passive that counted a firing of its own (the Bayonet) has nothing to fire again.
+	if event.data.get("forced", false) or fired.def.mode == ChPartDef.MODE_PASSIVE:
 		return
 	armed = false
 	ctx.force_fire(fired, part)

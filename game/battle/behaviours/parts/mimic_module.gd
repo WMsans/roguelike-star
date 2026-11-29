@@ -1,11 +1,12 @@
 extends ChBehaviour
 
-# The Mimic Module (R37): before any behaviour's setup, it becomes the part in the nearest occupied
-# slot ahead of it (the side it faces), never a wheel — running the front def's behaviour with the
+# The Mimic Module (R37): before any behaviour's setup, it becomes the nearest part ahead of it (the
+# side it faces) within RANGE cells, never a wheel — running the front def's behaviour with the
 # front def's numbers, but keeping its own id, integrity, size, texture, colour and description.
-# A Mimic whose front slot holds another Mimic, or nothing, stays inert (parts-list §6: two Mimics
+# A Mimic whose nearest part ahead is another Mimic, or with nothing that close, stays inert (parts-list §6: two Mimics
 # facing each other do nothing). Its own id is what lets the next Mimic see it as one.
 const ID := &"mimic_module"
+const RANGE := 20.0  # cells ahead it can copy from: past the widest slot gap on any body (18)
 
 
 func resolve(ctx: ChBattleContext) -> void:
@@ -31,7 +32,7 @@ func resolve(ctx: ChBattleContext) -> void:
 	part.cooldown = copied.cooldown
 
 
-# The nearest own part ahead along facing(), never a wheel. A wheel is on the bottom edge and is not
+# The nearest own part ahead of facing() within RANGE, never a wheel. A wheel is on the bottom edge and is not
 # a part in a slot ahead to copy: copying it would put wheel tags and mode on the Mimic. Slots vary
 # in spacing from body to body, so the nearest part ahead is the next occupied slot ahead.
 func _front_slot(ctx: ChBattleContext) -> ChPartRuntime:
@@ -42,8 +43,9 @@ func _front_slot(ctx: ChBattleContext) -> ChPartRuntime:
 	for other in _own_parts(ctx):
 		if other.def == null or other.def.is_wheel() or other.def.mode == ChPartDef.MODE_WHEEL:
 			continue
-		var d := (other.anchor_world() - anchor).dot(facing)
-		if d > 0.0 and (front == null or d < best):
+		var to := other.anchor_world() - anchor
+		var d := to.length()
+		if to.dot(facing) > 0.0 and d <= RANGE and (front == null or d < best):
 			front = other
 			best = d
 	return front

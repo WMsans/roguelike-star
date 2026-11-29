@@ -141,3 +141,25 @@ func test_bayonet_20_damage() -> void:
 	await step(ctx, 10.0)
 	assert_eq(fired.size(), 3, "and the chain stopped there")
 	_complete()
+
+# C10: "deal 20 damage" has no geometry word, so it lands on the hull at any distance.
+func test_bayonet_20_at_range() -> void:
+	var ctx := await duel([[[6], &"minigun"], [[7], &"bayonet"]], [], 120.0)
+	var foe: ChChariotRuntime = ctx.chariots[1]
+	var before := foe.hp
+	await step(ctx, 0.6)
+	await step(ctx, TICK, true)
+	assert_eq(before - foe.hp, 20, "the Bayonet pays 20 from 120 cells")
+	_complete()
+
+
+# A weapon reaches the way its slot faces: turned away from the enemy it hits nothing behind it.
+func test_flipped_weapons_do_not_hit_behind() -> void:
+	for id in [&"chainsaw", &"laser"]:
+		var ctx := await duel([[[7], id, true]], [[[0], &"reinforced_frame"]], 60.0)
+		var foe: ChChariotRuntime = ctx.chariots[1]
+		var before := foe.hp
+		await step(ctx, 0.5, false, true)
+		assert_eq(before - foe.hp, 0, "%s facing away hits nothing behind it" % id)
+		_free_tracked()
+	_complete()

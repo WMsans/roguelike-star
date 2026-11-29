@@ -8,7 +8,19 @@ class_name ChEnemyAI extends RefCounted
 # measured from the part's own edge along its facing, which is exactly what ChBehaviour._reach_box
 # measures. proximity_range is the proximity-chain range and never a weapon's reach.
 
-static func reach(chariot: ChChariotRuntime) -> float:
+# Cells a projectile weapon (no reach of its own) is driven to: inside the 60 cells a lob from the nose
+# flies (speed 60, gravity 60, 45 degrees). A lob from further back on the hull falls that much shorter.
+const SHOT_RANGE := 50.0
+# Seconds of its own speed a chariot rolls on once its motors are off.
+const COAST_SECONDS := 0.5
+
+# How far behind the hull's nose a part's leading edge sits: the cells of its reach the hull hides.
+static func front_gap(part: ChPartRuntime, hull_x: float, half_width: float) -> float:
+	var along := (part.anchor_world().x - hull_x) * part.facing().x
+	return maxf(0.0, half_width - along - 0.5 * part.def.size.x)
+
+static func reach(chariot: ChChariotRuntime, hull_x := NAN, half_width := 0.0) -> float:
+	# With the hull's place given, a part's reach counts from the nose rather than from its own edge.
 	# The shortest reach the chariot can bring to bear; INF when it carries no weapon that has one,
 	# which leaves decide holding still rather than charging in. A broken part is out of the fight, a
 	# passive (mode passive or wheel) brings nothing to bear, and a cooldown part with no charges
@@ -16,14 +28,24 @@ static func reach(chariot: ChChariotRuntime) -> float:
 	var best := INF
 	for part in chariot.parts:
 		var def: ChPartDef = part.def
-		if def == null or part.broken or def.damage <= 0 or def.reach <= 0.0:
+		if def == null or part.broken:
+			continue
+		# A weapon that only freezes (U12) still has to be brought to bear; a Fan is no weapon.
+		var cells := def.reach if def.damage > 0 or def.tags.has("weapon") else 0.0
+		var shot := false
+		if cells <= 0.0 and def.mode == ChPartDef.MODE_COOLDOWN and def.tags.has("weapon"):
+			cells = SHOT_RANGE
+			shot = true
+		if cells <= 0.0:
 			continue
 		if def.mode != ChPartDef.MODE_COOLDOWN and def.mode != ChPartDef.MODE_MELEE \
 				and def.mode != ChPartDef.MODE_BEAM:
 			continue
 		if def.mode == ChPartDef.MODE_COOLDOWN and part.charges_left == 0:
 			continue
-		best = minf(best, def.reach)
+		if not shot and not is_nan(hull_x):
+			cells = maxf(0.0, cells - front_gap(part, hull_x, half_width))
+		best = minf(best, cells)
 	return best
 
 # cells; how far the kiter's rest band reaches below its hold, and how far outside hull contact its
@@ -37,7 +59,7 @@ const KITE_MARGIN := 4.0
 
 static func decide(self_x: float, target_x: float, preferred_range: float,
 		own_half_width: float = 0.0, target_half_width: float = 0.0,
-		style: StringName = &"") -> float:
+		style: StringName = &"", coast: float = 0.0) -> float:
 	# Chassis-centre to chassis-centre, in cells: -1 drives left, 1 drives right, 0 holds.
 	# ChBattleContext.tick pays whichever of the three ChEnergy can afford, so an unaffordable drive
 	# is simply ignored.
@@ -63,7 +85,8 @@ static func decide(self_x: float, target_x: float, preferred_range: float,
 		if absf(dx) < maxf(hold - KITE_BACKOFF, own_half_width + target_half_width + KITE_MARGIN):
 			return -signf(dx)
 		return signf(dx) if absf(dx) > hold else 0.0
-	if absf(dx) <= hold:
+	# The motors stop where the roll that is left ends at the hold.
+	if absf(dx) <= hold + coast:
 		return 0.0
 	return -1.0 if dx < 0.0 else 1.0
 
@@ -81,10 +104,12 @@ static func should_press(chariot: ChChariotRuntime, target_x: float, target_half
 	# so measuring from the part already covers the attacker's half-width; only the target's half is
 	# added, since its hull edge is what the swing has to touch.
 	var cost := 0
+	var any_ready := false
 	var in_reach := false
 	for part in chariot.parts:
 		if not part.is_ready():
 			continue
+		any_ready = true
 		cost += part.cost
 		var range_cells := part.def.reach
 		# Measure from the part's edge (anchor + facing x half its length) and count only targets
@@ -95,7 +120,7 @@ static func should_press(chariot: ChChariotRuntime, target_x: float, target_half
 			in_reach = in_reach or (along >= 0.0 and along <= range_cells + target_half)
 		else:
 			in_reach = in_reach or along >= 0.0
-	if cost == 0:
+	if not any_ready:  # not the cost: a volley can be free (Juggernaut)
 		return false
 	var pool := chariot.energy
 	return pool.value >= pool.cap or (in_reach and pool.value >= PRESS_SHARE * cost)

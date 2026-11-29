@@ -23,6 +23,7 @@ const STATUS_SECOND := 1.0  # seconds between status seconds
 const ACID_EATS: Array[StringName] = [&"sand", &"dirt", &"wood", &"coal", &"gunpowder", &"tnt", &"battery", &"steel"]  # what Acid dissolves
 
 const STEAM_PUFF := 4  # steam particles when Flame and Wet cancel
+const RANGE_SLACK := 0.5  # cells a joint may stretch a pair that is in range
 const RAM_SPEED := 20.0  # cells/s toward the other hull that a touching contact needs to count as a ram
 const LANDED_AFTER := 0.2  # seconds airborne before touching down again counts as a landing
 const BLOOD_PER_ENERGY := 10  # HP a refused part's shortfall costs per energy when blood_pay is on (R28)
@@ -146,7 +147,8 @@ func _declares_modifier(behaviour: Object) -> bool:
 
 # Proximity range of a part, through the stat hook.
 func range_of(part: ChPartRuntime) -> float:
-	if part == null or part.def == null:
+	# A benched part has no place to measure from (R30), so nothing is in its range.
+	if part == null or part.def == null or part.benched:
 		return 0.0
 	return stat(part, STAT_RANGE, part.def.proximity_range)
 
@@ -170,7 +172,9 @@ func near(a: Object, b: Object) -> bool:
 	if b is ChPartRuntime and b.benched:
 		return false
 	var ra := range_of(a) if a is ChPartRuntime else 0.0
-	if a.anchor_world().distance_to(b.anchor_world()) <= ra:
+	# A slot pair exactly a range apart (the Cutter's, at S) wobbles across it on its joints, so the
+	# range has a little slack: less than the gap to any slot pair that is meant to be out.
+	if ra > 0.0 and a.anchor_world().distance_to(b.anchor_world()) <= ra + RANGE_SLACK:
 		return true
 	var side := int(sa)
 	var chariot := chariots[side] if side >= 0 and side < chariots.size() else null
@@ -227,10 +231,10 @@ func lose_hp(chariot: ChChariotRuntime, amount: int, cause: StringName, source: 
 	return lost
 
 
-# The would-die walk: every unbroken part of the losing chariot in mount order, until one answers
-# true. A part with no behaviour is never asked, the same rule deal_hit's hooks follow.
+# The would-die walk: every unbroken part of the losing chariot in mount order, then its bench (R30),
+# until one answers true. A part with no behaviour is never asked, the same rule deal_hit's hooks follow.
 func _prevent_death(chariot: ChChariotRuntime) -> bool:
-	for part in chariot.parts:
+	for part in chariot.parts + chariot.bench:
 		if part == null or part.broken or part.def == null:
 			continue
 		var behaviour = part.behaviour
@@ -603,6 +607,7 @@ func deal_hit(source: ChPartRuntime, target_body: Object, damage: int, extra := 
 	# The side being hit gets its turn next, in mount order, before any of the hit is paid: a hook can
 	# redirect the part struck or name the holder whose Block soaks it.
 	_ask_incoming(target_chariot, hit)
+	var aimed := target_part  # the part the hit was aimed at, before a redirect (R36)
 	target_part = hit["target_part"]
 	# The modifiers had their turn, so ChDamage applies what they left. A part hit wears the part
 	# as well as the chariot, and the multiplier never reaches the wear: that rule is ChDamage's,
@@ -612,26 +617,35 @@ func deal_hit(source: ChPartRuntime, target_body: Object, damage: int, extra := 
 	var holder: Object = hit["block_holder"]
 	if holder == null:
 		holder = target_part if target_part != null else target_chariot
+	# A named holder's Block is only first: the struck part's own Block soaks what is left (R14).
+	var second: Object = target_part if target_part != null and holder != target_part else null
 	var block: int = holder.statuses.count(ChStatuses.BLOCK)
+	var block_second: int = second.statuses.count(ChStatuses.BLOCK) if second != null else 0
 	var result: Dictionary
 	# The applied damage is (damage + bonus) * multiplier: bonus folds in before the multiplier.
 	var applied: int = hit["damage"] + hit["bonus"]
 	if target_part == null:
-		result = ChDamage.hit_body(target_chariot.hp, applied, hit["multiplier"], block,
+		result = ChDamage.hit_body(target_chariot.hp, applied, hit["multiplier"], block + block_second,
 			hit["block_mult"])
 	else:
 		result = ChDamage.hit_part(target_chariot.hp, target_part.integrity,
-			applied, hit["multiplier"], 0.5, block, hit["block_mult"])
+			applied, hit["multiplier"], 0.5, block + block_second, hit["block_mult"])
 		target_part.integrity = result["integrity"]
 	# Block pays before HP does: the hole in the pool is written first, so a would-die save that adds
 	# Block during lose_hp is not wiped by the pre-hit reading.
-	holder.statuses.stacks[ChStatuses.BLOCK] = result["block"]
+	var soaked: int = mini(block, block + block_second - int(result["block"]))
+	var soaked_second: int = block + block_second - int(result["block"]) - soaked
+	holder.statuses.stacks[ChStatuses.BLOCK] = block - soaked
+	if second != null:
+		second.statuses.stacks[ChStatuses.BLOCK] = block_second - soaked_second
 	var damage_out: int = lose_hp(target_chariot, target_chariot.hp - result["hp"], &"hit", source)
-	var soaked: int = block - result["block"]
+	# Block took part of the hit: each holder says so, and the attacker is named on both events.
 	if soaked > 0:
-		# Block took part of the hit: the holder says so, and the attacker is named on both events.
 		_emit(ChEvent.BLOCK_ABSORBED, holder, {"amount": soaked, "attacker": source})
 	_block_used(holder, block, source if soaked > 0 else null)
+	if soaked_second > 0:
+		_emit(ChEvent.BLOCK_ABSORBED, second, {"amount": soaked_second, "attacker": source})
+		_block_used(second, block_second, source)
 	# HIT announces the hit after it landed, so a listener reads the HP already paid. The source is
 	# the part that dealt it, which is what a proximity listener measures, and the payload carries
 	# what was hit and how much HP went: hp_damage is the damage dealt, not the HP actually lost.
@@ -640,7 +654,8 @@ func deal_hit(source: ChPartRuntime, target_body: Object, damage: int, extra := 
 	event.side = source.side
 	event.source = source
 	event.position = source.anchor_world()
-	event.data = {"target_part": target_part, "hp_damage": damage_out, "target_side": target_chariot.side}
+	event.data = {"target_part": target_part, "aimed_part": aimed, "hp_damage": damage_out,
+		"target_side": target_chariot.side}
 	bus.emit(event)
 	if target_part != null and target_part.integrity <= 0:
 		target_chariot.break_part(target_part, self)
@@ -664,8 +679,8 @@ func _ask_behaviour(part: ChPartRuntime, hit: Dictionary) -> void:
 
 func _ask_incoming(chariot: ChChariotRuntime, hit: Dictionary) -> void:
 	# Every unbroken part of the side being hit, in mount order, so a redirect named by an earlier
-	# part is seen by the later ones and no hit ever asks a broken part.
-	for part in chariot.parts:
+	# part is seen by the later ones and no hit ever asks a broken part. The bench is asked last (R30).
+	for part in chariot.parts + chariot.bench:
 		if part == null or part.broken or part.def == null:
 			continue
 		var behaviour = part.behaviour
@@ -702,19 +717,21 @@ func force_fire(part: ChPartRuntime, by: ChPartRuntime, once := false) -> void:
 	# trigger, so it emits PART_FIRED like any other firing, with the part that forced it in the payload.
 	# "once" is for a rule that says a weapon is forced at most once per tick (R15): the marker is the
 	# context's, so it holds even when two parts force the same weapon in the same tick.
-	if part == null or part.broken or part.is_frozen() or part.behaviour == null or part.def == null:
+	# A passive has no firing to force, so it neither acts nor counts as fired.
+	if part == null or part.broken or part.is_frozen() or part.behaviour == null or part.def == null \
+			or part.def.mode == ChPartDef.MODE_PASSIVE:
 		return
 	if once:
 		if _forced_at.get(part) == time:
 			return
 		_forced_at[part] = time
 	var behaviour = part.behaviour
-	if part.def.is_continuous():
-		# The continuous step's own rule: a tick that lands is a firing, a tick that finds nothing is not.
-		if not behaviour.continuous_tick(self):
-			return
-	else:
+	if part.def.mode == ChPartDef.MODE_COOLDOWN:
 		behaviour.fire(self)
+	elif not behaviour.continuous_tick(self):
+		# The continuous step's own rule: a tick that lands is a firing, a tick that finds nothing is
+		# not. A wheel with a tick of its own (U76) follows it; any other wheel never lands one.
+		return
 	var event := ChEvent.new()
 	event.type = ChEvent.PART_FIRED
 	event.side = part.side
@@ -980,7 +997,8 @@ func _tick_chariot(chariot: ChChariotRuntime, delta: float, direction: float, pr
 			_emit_fired(part)
 			fired_count += 1
 	_continuous(chariot, delta, held)
-	for part in chariot.parts:
+	# The bench's passives keep their own clocks too (R30).
+	for part in chariot.parts + chariot.bench:
 		if part.broken:
 			continue
 		var passive = part.behaviour

@@ -193,7 +193,6 @@ func test_harpoon_pulls_both_chariots_together() -> void:
 # R32: while driving, own parts other than wheels cost no energy.
 func test_juggernaut_makes_non_wheels_free_while_driving() -> void:
 	var ctx := await duel([[[5], &"stinger"], [[6], &"juggernaut"], [[7], &"laser"]])
-	ctx.setup_all()
 	var laser := of(ctx, 0, &"laser")
 	var stinger := of(ctx, 0, &"stinger")
 	var roller := of(ctx, 0, &"roller")
@@ -292,4 +291,33 @@ func test_airborne_and_landed() -> void:
 		await Engine.get_main_loop().process_frame
 		world.step(1)
 	assert_eq(landings.size(), 1, "a 0.1 s hop lands without a LANDED")
+	_complete()
+
+
+# U76: it hits what it touches, whichever way the wheel has rolled to.
+func test_spiked_wheel_hits_whatever_its_rotation() -> void:
+	for turn in [0.0, PI * 0.5, PI, PI * 1.5]:
+		var ctx := await duel([[[7], &"spiked_wheel"]], [], 60.0)
+		var wheel := of(ctx, 0, &"spiked_wheel")
+		wheel.body.global_rotation = turn
+		var hits := sink(ctx, ChEvent.HIT)
+		ctx.chariots[0].driving = true
+		wheel.behaviour.process(ctx, 1.0)
+		assert_eq(_paid(hits, wheel), [8], "8 to what it touches at rotation %s" % turn)
+		_free_tracked()
+	_complete()
+
+
+# R33: the Spiked Wheel fires as a melee weapon, so a ram fires it; a Ram Spike only answers the ram.
+func test_wrecking_gear_fires_the_spiked_wheel_not_the_ram_spike() -> void:
+	var ctx := await duel([[[5], &"ram_spike"], [[6], &"wrecking_gear"], [[7], &"spiked_wheel"]], [], 60.0)
+	var fired := sink(ctx, ChEvent.PART_FIRED)
+	var event := ChEvent.new()
+	event.type = ChEvent.RAMMED
+	event.side = 0
+	event.source = ctx.chariots[0]
+	event.data = {"target_part": null}
+	ctx.bus.emit(event)
+	var sources: Array = fired.map(func(e): return e.source.def.id)
+	assert_eq(sources, [&"spiked_wheel", &"spiked_wheel", &"spiked_wheel"], "the wheel fires 3 times")
 	_complete()

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_classes=1 load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/data/ch_enemy_archetype.gd" id="1_arch"]
+
+[resource]
+script = ExtResource("1_arch")
+id = &"tempest"
+display_name = "Tempest"
+tier = &"boss"
+body_id = &"corsair"
+hp = 450
+drive_style = &""
+pool = Dictionary[StringName, int]({&"roller": 1, &"zap_gun": 2, &"frost_sprayer": 2, &"water_cannon": 2, &"smoke_bomb": 1, &"tesla_coil": 2, &"chain_lightning": 2, &"cryo_cannon": 2, &"gust_cannon": 2, &"turbine": 1, &"lightning_bolt": 2, &"absolute_zero": 2, &"storm_core": 1, &"stormfront": 1, &"toxic_tempest": 1})

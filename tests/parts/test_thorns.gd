@@ -146,3 +146,12 @@ func test_retribution_ping_pong_ends() -> void:
 			paid += 1
 	assert_true(paid > 0, "the two Retributions paid each other back")
 	_complete()
+
+
+# R36: only a neighbour's hit pays Block; a hit aimed at the core itself is just a hit.
+func test_guardian_core_gains_nothing_from_its_own_hit() -> void:
+	var ctx := await duel([[[6], &"guardian_core"]], [[[0], &"reinforced_frame"]], 20.0)
+	var core := of(ctx, 0, &"guardian_core")
+	ctx.deal_hit(of(ctx, 1, &"reinforced_frame"), core.body, 40)
+	assert_eq(core.statuses.count(ChStatuses.BLOCK), 0, "no Block from a direct hit")
+	_complete()

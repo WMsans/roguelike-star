@@ -4,7 +4,7 @@ extends ChPartTest
 # the number its row in docs/design-doc/parts-list.md gives.
 # Two of them are the volley hooks: U60's `volley_priority` reorders the press and R28's `blood_pay`
 # pays a refused part's shortfall in HP. The stat hooks need ctx.setup_all(), which caches the
-# modifiers the context folds; duel() only calls each behaviour's setup.
+# modifiers the context folds; duel() calls it.
 
 # The unbroken part mounted at `slot` on `side`, or null. parts[] is in the builder's depth-first
 # order (highest slot first), so tests name the slot rather than the array index.
@@ -53,7 +53,6 @@ func test_priority_relay_makes_a_neighbour_go_first_in_a_volley() -> void:
 	if relay == null or dear == null or near == null:
 		_complete()
 		return
-	ctx.setup_all()
 	assert_near(ctx.stat(near, ChBattleContext.STAT_VOLLEY_PRIORITY, 0.0), 1.0, 0.001,
 		"a neighbour's priority is 1")
 	assert_near(ctx.stat(dear, ChBattleContext.STAT_VOLLEY_PRIORITY, 0.0), 0.0, 0.001,
@@ -228,7 +227,6 @@ func test_blood_cell_lets_an_unaffordable_part_fire() -> void:
 	if cell == null or gun == null:
 		_complete()
 		return
-	ctx.setup_all()
 	var player := ctx.chariots[0]
 	player.energy.regen = 0.0
 	player.energy.value = 1.0
@@ -255,7 +253,6 @@ func test_blood_cell_pays_in_hp_through_lose_hp() -> void:
 	if cell == null or gun == null:
 		_complete()
 		return
-	ctx.setup_all()
 	var player := ctx.chariots[0]
 	player.energy.regen = 0.0
 	player.energy.value = 1.0

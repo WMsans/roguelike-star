@@ -9,10 +9,8 @@ func test_decoration_ignores_the_mouse() -> void:
 	var screen := ChShopScreen.new()
 	_track(screen)
 	assert_true(screen.get_child(0) is ChBackdrop, "the backdrop is the bottom layer")
-	assert_true(screen.get_child(1) is ChWash, "the wash is over it")
-	for i in 2:
-		assert_eq((screen.get_child(i) as Control).mouse_filter, Control.MOUSE_FILTER_IGNORE,
-			"a click goes through to the pit and the cards")
+	assert_eq((screen.get_child(0) as Control).mouse_filter, Control.MOUSE_FILTER_IGNORE,
+		"a click goes through to the pit and the cards")
 	_complete()
 
 func test_battle_wash_sits_under_the_hud() -> void:

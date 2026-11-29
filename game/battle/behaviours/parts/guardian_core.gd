@@ -12,6 +12,7 @@ func modify_incoming(ctx: ChBattleContext, hit: Dictionary) -> void:
 		hit["target_part"] = part
 
 func _hit(ctx: ChBattleContext, event: ChEvent) -> void:
-	if event.data.get("target_part") != part:
+	# Only a hit redirected here pays: one aimed at the core itself is just a hit.
+	if event.data.get("target_part") != part or event.data.get("aimed_part") == part:
 		return
 	ctx.give_status(part, ChStatuses.BLOCK, int(event.data["hp_damage"]) / 2)

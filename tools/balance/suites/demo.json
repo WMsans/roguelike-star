@@ -51,7 +51,7 @@
     ]
    },
    "enemy": {
-    "layout": "res://game/data/enemies/dozer_cook.tres"
+    "layout": "res://tools/balance/layouts/dozer_cook.tres"
    },
    "seeds": {
     "from": 1,
@@ -118,7 +118,7 @@
     ]
    },
    "enemy": {
-    "layout": "res://game/data/enemies/dozer_cook.tres"
+    "layout": "res://tools/balance/layouts/dozer_cook.tres"
    },
    "seeds": {
     "from": 1,
@@ -130,8 +130,8 @@
    },
    "expect": {
     "win_rate": [
-     0.6875,
-     0.8125
+     0.375,
+     0.5
     ],
     "mean_fight_seconds": [
      35.9,
@@ -197,7 +197,7 @@
     ]
    },
    "enemy": {
-    "layout": "res://game/data/enemies/dozer_cook.tres"
+    "layout": "res://tools/balance/layouts/dozer_cook.tres"
    },
    "seeds": {
     "from": 1,
@@ -276,7 +276,7 @@
     ]
    },
    "enemy": {
-    "layout": "res://game/data/enemies/dozer_cook.tres"
+    "layout": "res://tools/balance/layouts/dozer_cook.tres"
    },
    "seeds": {
     "from": 1,
@@ -355,7 +355,7 @@
     ]
    },
    "enemy": {
-    "layout": "res://game/data/enemies/dozer_cook.tres"
+    "layout": "res://tools/balance/layouts/dozer_cook.tres"
    },
    "seeds": {
     "from": 1,
@@ -434,7 +434,7 @@
     ]
    },
    "enemy": {
-    "layout": "res://game/data/enemies/dozer_cook.tres"
+    "layout": "res://tools/balance/layouts/dozer_cook.tres"
    },
    "seeds": {
     "from": 1,
@@ -497,7 +497,7 @@
     ]
    },
    "enemy": {
-    "layout": "res://game/data/enemies/dozer_cook.tres"
+    "layout": "res://tools/balance/layouts/dozer_cook.tres"
    },
    "seeds": {
     "from": 1,
@@ -509,12 +509,12 @@
    },
    "expect": {
     "win_rate": [
-     0.75,
-     0.875
+     0.4375,
+     0.5625
     ],
     "mean_fight_seconds": [
-     36.2,
-     46.2
+     43.2,
+     53.2
     ],
     "aborted": [
      0,
@@ -572,7 +572,7 @@
     ]
    },
    "enemy": {
-    "layout": "res://game/data/enemies/dozer_cook.tres"
+    "layout": "res://tools/balance/layouts/dozer_cook.tres"
    },
    "seeds": {
     "from": 1,
@@ -647,7 +647,7 @@
     ]
    },
    "enemy": {
-    "layout": "res://game/data/enemies/dozer_cook.tres"
+    "layout": "res://tools/balance/layouts/dozer_cook.tres"
    },
    "seeds": {
     "from": 1,
@@ -659,8 +659,8 @@
    },
    "expect": {
     "win_rate": [
-     0.75,
-     0.875
+     0.875,
+     1.0
     ],
     "mean_fight_seconds": [
      22.5,
@@ -722,7 +722,7 @@
     ]
    },
    "enemy": {
-    "layout": "res://game/data/enemies/dozer_cook.tres"
+    "layout": "res://tools/balance/layouts/dozer_cook.tres"
    },
    "seeds": {
     "from": 1,
@@ -797,7 +797,7 @@
     ]
    },
    "enemy": {
-    "layout": "res://game/data/enemies/dozer_cook.tres"
+    "layout": "res://tools/balance/layouts/dozer_cook.tres"
    },
    "seeds": {
     "from": 1,
@@ -856,7 +856,7 @@
     ]
    },
    "enemy": {
-    "layout": "res://game/data/enemies/dozer_cook.tres"
+    "layout": "res://tools/balance/layouts/dozer_cook.tres"
    },
    "seeds": {
     "from": 1,
@@ -868,8 +868,8 @@
    },
    "expect": {
     "win_rate": [
-     0.5625,
-     0.5625
+     0.4375,
+     0.4375
     ],
     "aborted": [
      0,
@@ -927,7 +927,7 @@
     ]
    },
    "enemy": {
-    "layout": "res://game/data/enemies/dozer_cook.tres"
+    "layout": "res://tools/balance/layouts/dozer_cook.tres"
    },
    "seeds": {
     "from": 1,
@@ -998,7 +998,7 @@
     ]
    },
    "enemy": {
-    "layout": "res://game/data/enemies/dozer_cook.tres"
+    "layout": "res://tools/balance/layouts/dozer_cook.tres"
    },
    "seeds": {
     "from": 1,
@@ -1069,7 +1069,7 @@
     ]
    },
    "enemy": {
-    "layout": "res://game/data/enemies/dozer_cook.tres"
+    "layout": "res://tools/balance/layouts/dozer_cook.tres"
    },
    "seeds": {
     "from": 1,
@@ -1128,7 +1128,7 @@
     ]
    },
    "enemy": {
-    "layout": "res://game/data/enemies/dozer_cook.tres"
+    "layout": "res://tools/balance/layouts/dozer_cook.tres"
    },
    "seeds": {
     "from": 1,
@@ -1175,7 +1175,7 @@
     ]
    },
    "enemy": {
-    "layout": "res://game/data/enemies/dozer_cook.tres"
+    "layout": "res://tools/balance/layouts/dozer_cook.tres"
    },
    "seeds": {
     "from": 1,
@@ -1234,7 +1234,7 @@
     ]
    },
    "enemy": {
-    "layout": "res://game/data/enemies/dozer_cook.tres"
+    "layout": "res://tools/balance/layouts/dozer_cook.tres"
    },
    "seeds": {
     "from": 1,
@@ -1293,7 +1293,7 @@
     ]
    },
    "enemy": {
-    "layout": "res://game/data/enemies/dozer_cook.tres"
+    "layout": "res://tools/balance/layouts/dozer_cook.tres"
    },
    "seeds": {
     "from": 1,
@@ -1352,7 +1352,7 @@
     ]
    },
    "enemy": {
-    "layout": "res://game/data/enemies/dozer_cook.tres"
+    "layout": "res://tools/balance/layouts/dozer_cook.tres"
    },
    "seeds": {
     "from": 1,

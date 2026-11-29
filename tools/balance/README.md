@@ -51,7 +51,8 @@ file you can copy):
 A `SIDE` is one of:
 
 ```json
-{"layout": "res://game/data/enemies/dozer_cook.tres", "hp": 100000}
+{"layout": "res://tools/balance/layouts/dozer_cook.tres", "hp": 100000}
+{"archetype": "oil_baron", "fight": 4}
 {"body_id": "cutter", "hp": 800,
  "parts": [{"slot": [0], "part": "roller"},
            {"slot": [3], "part": "rocket_pod", "flipped": false},
@@ -66,6 +67,8 @@ A `SIDE` is one of:
 | `drive.player`, `drive.enemy` | no | `"ai"`, `"ai"` | `ai` (the enemy AI's approach-and-hold rule), `hold` (never drives), `charge` (always drives at the other chariot), `kite` / `brawl` (the AI's `kiter` / `brawler` drive style, whatever the body's own) |
 | `press.player`, `press.enemy` | no | `"ai"`, `"ai"` | when the side presses its button (a press fires a volley of ready parts): `ai` (the enemy AI's rule), `mash` (every tick, so each part fires the moment it is ready and affordable), `never` (parts sit ready and unfired) |
 | `expect` | no | `{}` | dotted metric path → inclusive `[min, max]`; see below |
+| side `archetype` | one of | | enemy only: an archetype id (`--list`), generated afresh for each seed. Needs `fight` (0–9), which sets the rarity mix and the HP (`ChRun.hp_scale`); `hp` overrides the HP |
+| side `label` | no | the archetype id, or `player[i]` / `enemy[j]` | what the roll-up groups by |
 | side `layout` | one of | | a `res://` `ChChariotLayout` (`--list` shows them) |
 | side `body_id` | one of | | a body id (`--list`), with `parts` |
 | side `parts` | with `body_id` | | `slot` is a slot path, `part` a part id, `flipped` defaults to `false` |
@@ -102,6 +105,10 @@ matchup, then **a final line** `RESULT {...}` with one JSON object:
 `ok` is false when an `expect` failed or a fight aborted. Trust the exit code and `RESULT`:
 Godot's own warnings and `ERROR: ... leaked` / `resources still in use` lines on stderr at exit
 are engine teardown noise, not failures.
+
+With more than one label on a side a roll-up follows the blocks: the player's win rate by enemy and by
+player build, over every fight that played, and `flagged`, the enemies the player beats at most 5% or
+at least 95% of the time. `--out` holds it under `rollup`.
 
 `--out` writes the full data:
 `{"aggregates": [AGG, ...], "fights": {name: [FIGHT, ...]}, "failures": [...]}`, where each
@@ -153,10 +160,12 @@ Per part:
 
 ## Suites
 
-- `smoke`: the starting kit (Cutter, a Roller on each wheel slot, a Chainsaw on `[2]`, `press.player:
-  ai`) against `dozer_cook.tres` at the run's fight-0 HP, seeds 1–10. It fails if any fight aborts or
-  the kit wins fewer than 6 or more than 8 of the 10 — the HP ramp's aim, and the one suite whose win
-  rate is judged (~5 s).
+- `smoke`: the starting kit (Cutter, a Roller on each wheel slot, a Chainsaw on `[2]`) against each
+  weak archetype at fight 0, seeds 1–10. It fails if any fight aborts or the kit wins fewer than 5 or
+  more than 9 of 10 (~1 minute).
+- `archetypes-weak`: the 3 weak archetypes against 4 common kits, seeds 1–10.
+- `archetypes`: the other 16 archetypes (normals at fight 4, elites at 5, bosses at 9) against one build
+  per target build (parts-list §2), seeds 1–3. 768 fights, about 30 minutes. Read the roll-up.
 - `standalone`: each damaging part alone at the Cutter's `[3]`, AI-driven, against a dummy Corsair
   (two wheels, 100000 HP, drive `hold`), seeds 1–5. Both sides use `plain_hull`: with the shaped
   hulls the Cutter climbed the dummy and spent 11–46 s of each fight flipped, which measured the
@@ -193,7 +202,7 @@ its range. Paths are dotted into the aggregate:
   "name": "rocket-stays-efficient",
   "player": {"body_id": "cutter", "parts": [{"slot": [0], "part": "roller"}, {"slot": [1], "part": "roller"},
                                             {"slot": [3], "part": "rocket_pod"}]},
-  "enemy": {"layout": "res://game/data/enemies/dozer_cook.tres"},
+  "enemy": {"layout": "res://tools/balance/layouts/dozer_cook.tres"},
   "seeds": {"from": 1, "count": 10},
   "expect": {
     "win_rate": [0.6, 1.0],
@@ -416,30 +425,80 @@ below is the one to read. Values are the Task 7 runs (the parts retirement, the 
 `mirror`: the player side wins 15 of 100 and the enemy 22 (63 draws), so the double knock-out still
 goes to the enemy (see the handoff). `matrix-never` (the player never presses) no longer wins 0.
 
-## Fight-0 HP ramp (Task 7)
+## Archetype tuning (2026-11-28, re-measured after the branch review)
 
-`ChRun.FIRST_HP` is the cook's HP at fight 0 and `dozer_cook.tres`'s `max_hp` is the same number, so
-the two move together. Measured with `tools/balance/run.sh --suite smoke`: the starting kit (Cutter,
-a Roller on each wheel slot, the Chainsaw on `[2]`, `press.player: ai`) against the cook over seeds
-1-10. Aim: the kit wins 6-8 of 10.
+Rules: HP first, then drive style and body, then the pool; never a part's numbers. The weakest boss keeps
+more HP at fight 10 than anyone has at their latest fight. A player build is one build per target
+(parts-list §2) on a Corsair with no shop HP, so the rates compare archetypes and builds with each other;
+they are not a run's win rate. Each fight meets its own generated chariot (seed and build), so a 48-fight
+rate is good to about ±0.07.
 
-| cook HP | wins of 10 | mean fight s | verdict |
-|---|---|---|---|
-| 1500 | 0 | 35.9 | the old cook's HP, kept for one run: the kit cannot finish it |
-| 1200 | 0 | 35.6 | |
-| 1100 | 0 | 35.9 | |
-| 1000 | 1 | 35.6 | |
-| 900 | 2 | 35.1 | |
-| 800 | 3 | 34.2 | |
-| 700 | 7 | 29.7 | **kept** |
-| 600 | 10 | 25.3 | the cook dies before it can use its parts |
-| 500 | 10 | 22.4 | |
-| 400 | 10 | 20.0 | |
-| 300 | 10 | 18.2 | |
-| 250 | 10 | 16.5 | |
-| 200 | 10 | 13.0 | |
-| 150 | 10 | 9.4 | |
-| 100 | 10 | 7.1 | |
+**The 16 at their tier's fight, 48 fights each** (player wins / losses / draws; mean seconds flipped):
 
-`LAST_HP` keeps the old ramp's top (1500, reached at the last elite; the boss is x1.5): the smoke
-suite measures fight 0 only, and a built run's fight 8 is not something it can measure.
+| archetype | HP | W / L / D | win rate | player / enemy flipped s |
+|---|---|---|---|---|
+| furnace_lord | 450 | 5 / 42 / 1 | 0.10 | 9 / 0 |
+| piledriver | 400 | 5 / 26 / 17 | 0.10 | 3 / 2 |
+| frost_warden | 450 | 7 / 3 / 38 | 0.15 | 9 / 0 |
+| tempest | 450 | 8 / 11 / 29 | 0.17 | 4 / 0 |
+| battering_ram | 450 | 11 / 23 / 14 | 0.23 | 5 / 2 |
+| boiler_king | 450 | 12 / 22 / 14 | 0.25 | 7 / 0 |
+| longshot | 500 | 12 / 33 / 3 | 0.25 | 7 / 0 |
+| oil_baron | 700 | 12 / 36 / 0 | 0.25 | 2 / 0 |
+| last_dance | 500 | 13 / 25 / 10 | 0.27 | 10 / 0 |
+| gale_rider | 700 | 14 / 20 / 14 | 0.29 | 7 / 0 |
+| sapper | 700 | 18 / 25 / 5 | 0.38 | 8 / 0 |
+| sawmill | 500 | 18 / 19 / 11 | 0.38 | 7 / 2 |
+| thorn_queen | 530 | 20 / 20 / 8 | 0.42 | 14 / 0 |
+| bulwark | 650 | 22 / 23 / 3 | 0.46 | 12 / 0 |
+| acid_monk | 700 | 23 / 23 / 2 | 0.48 | 3 / 0 |
+| storm_caller | 700 | 39 / 6 / 3 | 0.81 | 7 / 1 |
+
+**The 16 builds, 48 fights each:**
+
+| build | W / L / D | win rate |
+|---|---|---|
+| shock_chain | 5 / 29 / 14 | 0.10 |
+| reactor | 8 / 28 / 12 | 0.17 |
+| gale | 9 / 30 / 9 | 0.19 |
+| steam | 10 / 22 / 16 | 0.21 |
+| deep_freeze | 11 / 18 / 19 | 0.23 |
+| overclock | 11 / 25 / 12 | 0.23 |
+| fortress | 12 / 17 / 19 | 0.25 |
+| sniper | 13 / 27 / 8 | 0.27 |
+| merchant | 13 / 25 / 10 | 0.27 |
+| rammer | 14 / 20 / 14 | 0.29 |
+| thorns | 14 / 22 / 12 | 0.29 |
+| inferno | 15 / 29 / 4 | 0.31 |
+| grinder | 18 / 20 / 10 | 0.38 |
+| last_stand | 23 / 19 / 6 | 0.48 |
+| acid_eater | 26 / 19 / 3 | 0.54 |
+| demolition | 37 / 7 / 4 | 0.77 |
+
+**Values tried after the review** (player win rate, 48 fights):
+
+| archetype | tried HP | win rate |
+|---|---|---|
+| frost_warden | 700 / **450** | 0.04 (flagged) / 0.15 |
+| tempest | 700 / **450** | 0.02 (flagged) / 0.17 |
+| furnace_lord | 550 / **450** | 0.04 (flagged) / 0.10 |
+| piledriver | 550 / **400** | 0.04 (flagged) / 0.10 |
+| longshot | 650 / **500** | 0.15 / 0.25 |
+| battering_ram | 550 / **450** | 0.17 / 0.23 |
+| last_dance | 550 / **500** | 0.23 / 0.27 |
+| storm_caller | 850 / **700** | 0.73 / 0.81 |
+
+Weak tier (starting kit, 10 fights each): scrap_rat 350, bottle_cook 600 and puddle_jumper 450 all 5 of 10.
+
+What the body and style changes were for:
+- The Dozer's muzzles sit above a low hull: from its hold its shots passed over a Cutter or a Corsair.
+  Its kiters also lay flipped most of the fight. Every archetype now drives a Corsair.
+- A brawler whose weapons shoot drives onto its target and fires over it, so those approach and hold.
+- Past about 250 cells of parts a Corsair stalls on the arena's bump (`ChEnemyGenerator.LOAD`).
+
+Open:
+- **Frost locks both sides.** Freeze on the body stops energy regen, so a fight with many frost cells
+  ends as two chariots with no energy. frost_warden and tempest draw most. A part and status question.
+- **Level shots graze low hulls.** A bolt hits along a 1-cell line but is drawn 3 wide. Widening the hit
+  makes shots strike a same-height hull before the parts on it, so it was left alone.
+- **A lob only lands from the nose.** At the 50-cell hold a lob from a rear slot falls short.
