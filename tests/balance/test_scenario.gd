@@ -171,6 +171,12 @@ func test_enemy_for_is_per_seed_and_repeatable() -> void:
 	for seed in range(1, 11):
 		differ = differ or ids.call(m.enemy_for(seed)) != ids.call(m.enemy_for(3))
 	assert_true(differ, "seeds build different chariots")
+	var other: ChBalanceMatchup = _archetype_scenario({"archetype": "oil_baron", "fight": 5}).matchups[0]
+	other.player_label = "another build"
+	differ = false
+	for seed in range(1, 11):
+		differ = differ or ids.call(other.enemy_for(seed)) != ids.call(m.enemy_for(seed))
+	assert_true(differ, "another player build meets other chariots on the same seeds")
 	assert_eq(m.enemy_for(3).max_hp, roundi(m.enemy_archetype.hp * ChRun.hp_scale(5)), "the fight's HP")
 	m = _archetype_scenario({"archetype": "oil_baron", "fight": 5, "hp": 123}).matchups[0]
 	assert_eq(m.enemy_for(3).max_hp, 123, "an hp override wins")

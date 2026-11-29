@@ -381,8 +381,11 @@ func ai_drive(side: int, style: StringName = &"") -> float:
 	# the chariot's own (ChChariotRuntime.style) (the balance runner's kite and brawl policies).
 	var me := player if side == 0 else enemy
 	var other := enemy if side == 0 else player
-	return ai.decide(me.chassis.global_position.x, other.chassis.global_position.x,
-		ai.reach(me), _half_width(me), _half_width(other), style if style != &"" else me.style())
+	var at := me.chassis.global_position.x
+	var to := other.chassis.global_position.x
+	var closing := maxf(0.0, me.chassis.linear_velocity.x * signf(to - at))
+	return ai.decide(at, to, ai.reach(me, at, _half_width(me)), _half_width(me), _half_width(other),
+		style if style != &"" else me.style(), closing * ChEnemyAI.COAST_SECONDS)
 
 
 func ai_press(side: int) -> bool:

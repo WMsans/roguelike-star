@@ -32,6 +32,7 @@ static func load_all() -> Dictionary[StringName, ChEnemyArchetype]:
 	return out
 
 
+# A weapon that hurts whatever it hits with nothing set up first. The Incinerator's damage is per Flame.
 static func is_attack(def: ChPartDef) -> bool:
-	return def.tags.has("weapon") and def.mode in [ChPartDef.MODE_COOLDOWN, ChPartDef.MODE_MELEE,
+	return def.damage > 0 and def.id != &"incinerator" and def.tags.has("weapon") and def.mode in [ChPartDef.MODE_COOLDOWN, ChPartDef.MODE_MELEE,
 		ChPartDef.MODE_BEAM]

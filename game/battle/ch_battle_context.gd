@@ -23,6 +23,7 @@ const STATUS_SECOND := 1.0  # seconds between status seconds
 const ACID_EATS: Array[StringName] = [&"sand", &"dirt", &"wood", &"coal", &"gunpowder", &"tnt", &"battery", &"steel"]  # what Acid dissolves
 
 const STEAM_PUFF := 4  # steam particles when Flame and Wet cancel
+const RANGE_SLACK := 0.5  # cells a joint may stretch a pair that is in range
 const RAM_SPEED := 20.0  # cells/s toward the other hull that a touching contact needs to count as a ram
 const LANDED_AFTER := 0.2  # seconds airborne before touching down again counts as a landing
 const BLOOD_PER_ENERGY := 10  # HP a refused part's shortfall costs per energy when blood_pay is on (R28)
@@ -171,7 +172,9 @@ func near(a: Object, b: Object) -> bool:
 	if b is ChPartRuntime and b.benched:
 		return false
 	var ra := range_of(a) if a is ChPartRuntime else 0.0
-	if a.anchor_world().distance_to(b.anchor_world()) <= ra:
+	# A slot pair exactly a range apart (the Cutter's, at S) wobbles across it on its joints, so the
+	# range has a little slack: less than the gap to any slot pair that is meant to be out.
+	if ra > 0.0 and a.anchor_world().distance_to(b.anchor_world()) <= ra + RANGE_SLACK:
 		return true
 	var side := int(sa)
 	var chariot := chariots[side] if side >= 0 and side < chariots.size() else null

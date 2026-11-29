@@ -302,3 +302,31 @@ func test_layout_style_beats_the_body() -> void:
 	rig.drive_style = &""
 	assert_eq(rig.style(), &"", "and an empty one really is empty")
 	_complete()
+
+
+# A weapon that only freezes still has a reach to close to; a Fan is no weapon.
+func test_a_damageless_weapon_has_reach() -> void:
+	assert_near(ChEnemyAI.reach(_rig([_part(&"freeze_ray")], 20.0, 20.0)), 80.0, 0.001, "the Freeze Ray")
+	assert_true(is_inf(ChEnemyAI.reach(_rig([_part(&"fan")], 20.0, 20.0))), "the Fan")
+	_complete()
+
+
+# Reach is from the part's own edge, so a beam at the back of the hull has to close by that much more.
+func test_reach_is_measured_from_the_hulls_front() -> void:
+	var flame := _part(&"flamethrower")
+	flame.body.global_position = Vector2(-20.0, 0.0)
+	var rig := _rig([flame], 20.0, 20.0)
+	assert_near(ChEnemyAI.front_gap(flame, 0.0, 26.0), 26.0 + 20.0 - 0.5 * flame.def.size.x, 0.001,
+		"the hull's nose is this far ahead of the part's edge")
+	assert_near(ChEnemyAI.reach(rig, 0.0, 26.0), 0.0, 0.001, "30 cells of flame fall short of the nose")
+	flame.body.global_position = Vector2(22.0, 0.0)
+	assert_near(ChEnemyAI.reach(rig, 0.0, 26.0), 30.0, 1.0, "a front mount keeps all of it")
+	_complete()
+
+
+# Motors off, a chariot rolls on: closing at speed it stops early by what it will coast.
+func test_decide_stops_early_by_the_coast() -> void:
+	assert_eq(ChEnemyAI.decide(0.0, 100.0, 50.0, 26.0, 17.0, &"", 0.0), 1.0, "100 is outside 93")
+	assert_eq(ChEnemyAI.decide(0.0, 100.0, 50.0, 26.0, 17.0, &"", 30.0), 0.0, "but a 30-cell coast gets there")
+	assert_eq(ChEnemyAI.decide(0.0, 100.0, 50.0, 26.0, 17.0, &"brawler", 30.0), 1.0, "a brawler never holds")
+	_complete()

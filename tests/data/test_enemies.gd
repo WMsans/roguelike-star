@@ -80,3 +80,20 @@ func test_load_all_is_sorted() -> void:
 	sorted.sort()
 	assert_eq(ids, sorted, "the draw order does not depend on the disk")
 	_complete()
+
+
+# Enemies get stronger over a run (core-mechanics §8): the last fight's HP tops every earlier fight's.
+func test_the_boss_has_the_most_hp() -> void:
+	var all := ChEnemyArchetype.load_all()
+	var most := 0
+	var boss := 1 << 30
+	for id in all:
+		var a: ChEnemyArchetype = all[id]
+		var last: int = {&"weak": 1, &"normal": 7, &"elite": 8, &"boss": 9}[a.tier]
+		var hp := roundi(a.hp * ChRun.hp_scale(last))
+		if a.tier == &"boss":
+			boss = mini(boss, hp)
+		else:
+			most = maxi(most, hp)
+	assert_true(boss >= most, "the weakest boss (%d) tops everyone before (%d)" % [boss, most])
+	_complete()

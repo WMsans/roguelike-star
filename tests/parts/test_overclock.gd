@@ -267,3 +267,32 @@ func test_overclocker_fronts_the_weapon_not_the_wheel_on_the_corsair() -> void:
 	clock.def.proximity_range = 20.0
 	assert_true(clock.behaviour._front_part(ctx) == of(ctx, 0, &"rocket_pod"), "and still with more range")
 	_complete()
+
+
+# The Cutter's two top slots are exactly S (12 cells) apart and the joints wobble: the part in front must
+# stay in front through a real fight, not flicker with the physics.
+func test_front_part_holds_on_the_cutter_in_a_real_fight() -> void:
+	var layout := ChChariotLayout.new()
+	layout.body_id = &"cutter"
+	for mount in [[0, WHEEL_ID], [1, WHEEL_ID], [2, &"heavy_rounds"], [3, &"rocket_pod"]]:
+		layout.place(_typed_path([mount[0]]), mount[1])
+	layout.max_hp = 100000
+	var battle: ChBattle = ResourceLoader.load("res://game/battle/battle.tscn").instantiate()
+	_track(battle)
+	Engine.get_main_loop().get_root().add_child(battle)
+	battle.drivers = [func(_b, _s): return 1.0, func(_b, _s): return 0.0]
+	battle.pressers = [func(_b, _s): return false, func(_b, _s): return false]
+	battle.holders = battle.pressers
+	var seen := {ticks = 0, front = 0}
+	battle.stepped.connect(func(ctx):
+		ctx.status_clock = 0.0
+		seen.ticks += 1
+		var rounds := of(ctx, 0, &"heavy_rounds")
+		if rounds.behaviour._front_part(ctx, "weapon") == of(ctx, 0, &"rocket_pod"):
+			seen.front += 1
+		if seen.ticks >= 240:
+			ctx.chariots[1].hp = 0)
+	await battle.start(layout, _enemy_layout(), ChCatalog.load_default(), 12345)
+	assert_eq(seen.front, seen.ticks, "in front on every tick")
+	assert_true(seen.ticks >= 240, "the fight ran")
+	_complete()

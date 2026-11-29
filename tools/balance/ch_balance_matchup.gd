@@ -20,11 +20,12 @@ var expect: Dictionary = {}  # dotted metric path -> [min, max], checked by ChBa
 
 
 func enemy_for(seed: int) -> ChChariotLayout:
-	# The enemy this seed fights: the fixed layout, or one generated from the seed alone.
+	# The enemy this seed fights: the fixed layout, or one generated from the seed and the player's
+	# label, so a suite's builds between them meet a chariot each rather than the same few.
 	if enemy_archetype == null:
 		return enemy
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([seed, &"balance"])
+	rng.seed = hash([seed, player_label, &"balance"])
 	var out := ChEnemyGenerator.generate(enemy_archetype, enemy_fight, rng, catalog)
 	out.max_hp = enemy_hp if enemy_hp > 0 else roundi(out.max_hp * ChRun.hp_scale(enemy_fight))
 	return out

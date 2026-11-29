@@ -10,6 +10,7 @@ const MIX := [[100, 0, 0], [85, 15, 0], [45, 45, 10], [60, 37, 3], [52, 43, 5],
 	[30, 50, 20], [40, 47, 13], [35, 47, 18], [20, 50, 30], [10, 50, 40]]
 const CAP := 2  # of one common or uncommon on a chariot
 const RARE_CAP := 1
+const LOAD := 250  # cells of parts past which a chariot stalls on the arena's bumps: no extension goes over
 
 
 static func generate(archetype: ChEnemyArchetype, fight_index: int, rng: RandomNumberGenerator,
@@ -54,12 +55,21 @@ static func generate(archetype: ChEnemyArchetype, fight_index: int, rng: RandomN
 		if def != null:
 			layout.place([slot], def.id)
 			placed.append([slot, def])
+	var load := 0
+	for entry in placed:
+		load += _cells(entry[1])
 	for entry in placed:
 		for at in entry[1].extension_slots.size():
 			var def := _draw(parts, false, fight_index, archetype.pool, counts, rng)
-			if def != null:
-				layout.place([entry[0], at], def.id)
+			if def == null or load + _cells(def) > LOAD:
+				continue
+			load += _cells(def)
+			layout.place([entry[0], at], def.id)
 	return layout
+
+
+static func _cells(def: ChPartDef) -> int:
+	return def.size.x * def.size.y
 
 
 # One part: a rarity off the fight's row, then a weighted pick among the parts of that rarity still

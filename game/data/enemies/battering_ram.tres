@@ -8,6 +8,6 @@ id = &"battering_ram"
 display_name = "Battering Ram"
 tier = &"normal"
 body_id = &"corsair"
-hp = 550
+hp = 450
 drive_style = &"brawler"
 pool = Dictionary[StringName, int]({&"bigfoot": 1, &"spiked_wheel": 1, &"dynamo_wheel": 1, &"chainsaw": 2, &"stinger": 2, &"bayonet": 1, &"reinforced_frame": 1, &"ram_spike": 1, &"booster_rocket": 1, &"harpoon": 1, &"wrecking_gear": 1, &"juggernaut": 1})

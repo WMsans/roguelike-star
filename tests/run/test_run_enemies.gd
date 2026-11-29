@@ -122,3 +122,53 @@ func test_every_archetype_drives_upright() -> void:
 		assert_true(seen.rot < PI / 2, "%s is on its wheels (%.2f)" % [id, seen.rot])
 		_free_tracked()
 	_complete()
+
+
+# Review Focus 1: a weapon on the front slot is not enough, it has to land. Every archetype lands
+# a hit on the starting kit standing still, within 25 s, on one of three chariots at least.
+func test_every_archetype_hurts_a_still_cutter() -> void:
+	var all := ChEnemyArchetype.load_all()
+	var first := {&"weak": 0, &"normal": 3, &"elite": 2, &"boss": 9}
+	var catalog := ChCatalog.load_default()
+	var player := ChRun.start(7, catalog).player_layout()
+	player.max_hp = 100000
+	var landed := {}
+	for pair in _pairs(all.keys(), [2, 3, 4]):
+		var id: StringName = pair[0]
+		if landed.has(id):
+			continue
+		var rng := RandomNumberGenerator.new()
+		rng.seed = pair[1]
+		var layout := ChEnemyGenerator.generate(all[id], first[all[id].tier], rng, catalog)
+		layout.max_hp = 100000
+		var battle: ChBattle = ResourceLoader.load("res://game/battle/battle.tscn").instantiate()
+		_track(battle)
+		Engine.get_main_loop().get_root().add_child(battle)
+		battle.drivers = [func(_b, _s): return 0.0, Callable()]
+		battle.pressers = [func(_b, _s): return false, Callable()]
+		battle.holders = [func(_b, _s): return false, Callable()]
+		var seen := {ticks = 0, damage = 0, wired = false}
+		battle.stepped.connect(func(ctx):
+			if not seen.wired:
+				seen.wired = true
+				ctx.bus.subscribe(RefCounted.new(), ChEvent.HIT, func(event):
+					if event.side == 1 and event.data["target_side"] == 0:
+						seen.damage += event.data["hp_damage"])
+			seen.ticks += 1
+			if seen.damage > 0 or seen.ticks >= 1500:
+				ctx.chariots[1].hp = 0)
+		await battle.start(player, layout, catalog, 12345)
+		if seen.damage > 0:
+			landed[id] = true
+		_free_tracked()
+	for id in all:
+		assert_true(landed.has(id), "%s landed nothing in 75 s" % id)
+	_complete()
+
+
+func _pairs(a: Array, b: Array) -> Array:
+	var out: Array = []
+	for x in a:
+		for y in b:
+			out.append([x, y])
+	return out

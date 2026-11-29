@@ -72,7 +72,10 @@ func test_front_slot_attacks() -> void:
 				front = i
 		var node: ChSlotNode = layout.get_node(_typed_path([front]))
 		assert_true(node != null and ChEnemyArchetype.is_attack(_cat().part(node.part_id)),
-			"%s %d/%d: the front slot attacks" % [a.id, index, seed]))
+			"%s %d/%d: the front slot attacks" % [a.id, index, seed])
+		var def := _cat().part(node.part_id)
+		assert_true(def.damage > 0 and def.id != &"incinerator",
+			"%s %d/%d: %s hurts on its own" % [a.id, index, seed, def.id]))
 	_complete()
 
 
@@ -133,7 +136,7 @@ func test_mix_is_ten_rows_of_100() -> void:
 func test_extensions_fill_one_level() -> void:
 	var a := ChEnemyArchetype.new()
 	a.id = &"test"
-	a.body_id = &"corsair"
+	a.body_id = &"cutter"
 	a.hp = 100
 	a.pool = {&"roller": 1, &"cannon": 1, &"rocket_pod": 1, &"shotgun": 1, &"steel_plate": 50}
 	var seen := 0
@@ -161,4 +164,23 @@ func test_title_and_style_reach_the_chariot() -> void:
 	var rig := ChChariotBuilder.build(world, _parent(), layout.mirrored(), _cat(), 1, Vector2(200, 100), true)
 	assert_eq(rig.title, "Oil Baron", "the built chariot too")
 	assert_eq(rig.style(), &"", "not the Corsair's brawler")
+	_complete()
+
+
+# Review Focus 3: past about 250 cells of parts a Corsair spins its wheels at the arena's bump, so an
+# extension slot that would go over stays empty.
+func test_extensions_stay_under_the_load() -> void:
+	var filled := [0]
+	_sweep(func(a, index, seed, layout):
+		var load := 0
+		var extended := false
+		for path in layout.all_paths():
+			var def := _cat().part(layout.get_node(_typed_path(path)).part_id)
+			if not def.is_wheel():
+				load += def.size.x * def.size.y
+			extended = extended or path.size() > 1
+		if extended:
+			filled[0] += 1
+			assert_true(load <= ChEnemyGenerator.LOAD, "%s %d/%d: %d cells" % [a.id, index, seed, load]))
+	assert_true(filled[0] > 0, "some extensions are still filled")
 	_complete()
