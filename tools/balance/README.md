@@ -425,7 +425,7 @@ below is the one to read. Values are the Task 7 runs (the parts retirement, the 
 `mirror`: the player side wins 15 of 100 and the enemy 22 (63 draws), so the double knock-out still
 goes to the enemy (see the handoff). `matrix-never` (the player never presses) no longer wins 0.
 
-## Archetype tuning, first pass (2026-11-29)
+## Archetype tuning, first pass (2026-11-28)
 
 Rules: HP first, then drive style and body, then the pool; never a part's numbers. A player build is one
 build per target (parts-list §2) on a Corsair with no shop HP, so the rates compare archetypes and builds
