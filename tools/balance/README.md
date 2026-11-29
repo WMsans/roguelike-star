@@ -64,7 +64,7 @@ A `SIDE` is one of:
 | `name` | yes | | names the result; a matrix pairing is `<name>/<i>x<j>` |
 | `player`, `enemy` | yes | | a side, or a list of sides: a list makes a matrix, every player × enemy pair runs |
 | `seeds.from`, `seeds.count` | no | `1`, `10` | fights use seeds `from .. from+count-1` |
-| `drive.player`, `drive.enemy` | no | `"ai"`, `"ai"` | `ai` (the enemy AI's approach-and-hold rule), `hold` (never drives), `charge` (always drives at the other chariot), `kite` / `brawl` (the AI's `kiter` / `brawler` drive style, whatever the body's own) |
+| `drive.player`, `drive.enemy` | no | `"ai"`, `"ai"` | `ai` (the enemy AI's rule, in the chariot's own drive style), `approach` (close to weapon range and hold, whatever the body's style), `hold` (never drives), `charge` (always drives at the other chariot), `kite` / `brawl` (the AI's `kiter` / `brawler` drive style, whatever the body's own) |
 | `press.player`, `press.enemy` | no | `"ai"`, `"ai"` | when the side presses its button (a press fires a volley of ready parts): `ai` (the enemy AI's rule), `mash` (every tick, so each part fires the moment it is ready and affordable), `never` (parts sit ready and unfired) |
 | `expect` | no | `{}` | dotted metric path → inclusive `[min, max]`; see below |
 | side `archetype` | one of | | enemy only: an archetype id (`--list`), generated afresh for each seed. Needs `fight` (0–9), which sets the rarity mix and the HP (`ChRun.hp_scale`); `hp` overrides the HP |
@@ -84,6 +84,8 @@ On every body the first two slots are the bottom wheel mounts. Today's bodies:
 |---|---|---|
 | `cutter` | 750 | (-10, 4.5) (9, 4.5) · (-6, -3) rear-top · (6, -3) front, on the nose slope |
 | `dozer` | 900 | (-11, 15) (11, 15) · (-9, -3) rear · (9, -3) front · (-5, -15) rear-top · (5, -15) front-top |
+| `siege_dozer` | enemy only | (-11, 15) (11, 15) · (-10, 8) (-9, 1) rear · (0, -15) top · (9, 1) (10, 8) front |
+| `war_cutter` | enemy only | (-10, 4.5) (9, 4.5) · (-13, -4) (-5, -4) (4, -4) top · (12, 1) front, on the nose slope |
 | `corsair` | 1000 | (-21, 5) (21, 5) · then five top slots from rear (-20, -5) to front (22, -5) |
 
 (Check the `.tres` for current numbers; this table is a guide.) A `layout` side uses the HP of its
@@ -425,7 +427,7 @@ below is the one to read. Values are the Task 7 runs (the parts retirement, the 
 `mirror`: the player side wins 15 of 100 and the enemy 22 (63 draws), so the double knock-out still
 goes to the enemy (see the handoff). `matrix-never` (the player never presses) no longer wins 0.
 
-## Archetype tuning (2026-11-28, re-measured after the branch review)
+## Archetype tuning (re-measured 2026-11-29)
 
 Rules: HP first, then drive style and body, then the pool; never a part's numbers. The weakest boss keeps
 more HP at fight 10 than anyone has at their latest fight. A player build is one build per target
@@ -433,72 +435,75 @@ more HP at fight 10 than anyone has at their latest fight. A player build is one
 they are not a run's win rate. Each fight meets its own generated chariot (seed and build), so a 48-fight
 rate is good to about ±0.07.
 
-**The 16 at their tier's fight, 48 fights each** (player wins / losses / draws; mean seconds flipped):
+**The 16 at their tier's fight, 48 fights each, the player driving `approach`** (wins / losses / draws; mean seconds flipped):
 
-| archetype | HP | W / L / D | win rate | player / enemy flipped s |
-|---|---|---|---|---|
-| furnace_lord | 450 | 5 / 42 / 1 | 0.10 | 9 / 0 |
-| piledriver | 400 | 5 / 26 / 17 | 0.10 | 3 / 2 |
-| frost_warden | 450 | 7 / 3 / 38 | 0.15 | 9 / 0 |
-| tempest | 450 | 8 / 11 / 29 | 0.17 | 4 / 0 |
-| battering_ram | 450 | 11 / 23 / 14 | 0.23 | 5 / 2 |
-| boiler_king | 450 | 12 / 22 / 14 | 0.25 | 7 / 0 |
-| longshot | 500 | 12 / 33 / 3 | 0.25 | 7 / 0 |
-| oil_baron | 700 | 12 / 36 / 0 | 0.25 | 2 / 0 |
-| last_dance | 500 | 13 / 25 / 10 | 0.27 | 10 / 0 |
-| gale_rider | 700 | 14 / 20 / 14 | 0.29 | 7 / 0 |
-| sapper | 700 | 18 / 25 / 5 | 0.38 | 8 / 0 |
-| sawmill | 500 | 18 / 19 / 11 | 0.38 | 7 / 2 |
-| thorn_queen | 530 | 20 / 20 / 8 | 0.42 | 14 / 0 |
-| bulwark | 650 | 22 / 23 / 3 | 0.46 | 12 / 0 |
-| acid_monk | 700 | 23 / 23 / 2 | 0.48 | 3 / 0 |
-| storm_caller | 700 | 39 / 6 / 3 | 0.81 | 7 / 1 |
+| archetype | hull | HP | W / L / D | win rate | player / enemy flipped s |
+|---|---|---|---|---|---|
+| furnace_lord | corsair | 450 | 6 / 38 / 4 | 0.12 | 0 / 0 |
+| piledriver | corsair | 400 | 11 / 16 / 21 | 0.23 | 0 / 3 |
+| oil_baron | war_cutter | 600 | 13 / 35 / 0 | 0.27 | 0 / 0 |
+| battering_ram | corsair | 450 | 18 / 8 / 22 | 0.38 | 0 / 5 |
+| sawmill | corsair | 500 | 21 / 9 / 18 | 0.44 | 0 / 7 |
+| storm_caller | corsair | 700 | 24 / 22 / 2 | 0.50 | 0 / 1 |
+| bulwark | corsair | 700 | 24 / 22 / 2 | 0.50 | 0 / 0 |
+| sapper | war_cutter | 700 | 25 / 19 / 4 | 0.52 | 0 / 0 |
+| acid_monk | siege_dozer | 700 | 27 / 21 / 0 | 0.56 | 0 / 0 |
+| boiler_king | siege_dozer | 540 | 27 / 15 / 6 | 0.56 | 0 / 0 |
+| longshot | siege_dozer | 600 | 28 / 18 / 2 | 0.58 | 0 / 0 |
+| tempest | siege_dozer | 550 | 28 / 10 / 10 | 0.58 | 0 / 0 |
+| gale_rider | war_cutter | 700 | 29 / 13 / 6 | 0.60 | 0 / 0 |
+| last_dance | war_cutter | 540 | 30 / 15 / 3 | 0.62 | 0 / 0 |
+| thorn_queen | corsair | 540 | 31 / 15 / 2 | 0.65 | 0 / 0 |
+| frost_warden | siege_dozer | 600 | 33 / 7 / 8 | 0.69 | 0 / 1 |
 
 **The 16 builds, 48 fights each:**
 
 | build | W / L / D | win rate |
 |---|---|---|
-| shock_chain | 5 / 29 / 14 | 0.10 |
-| reactor | 8 / 28 / 12 | 0.17 |
-| gale | 9 / 30 / 9 | 0.19 |
-| steam | 10 / 22 / 16 | 0.21 |
-| deep_freeze | 11 / 18 / 19 | 0.23 |
-| overclock | 11 / 25 / 12 | 0.23 |
-| fortress | 12 / 17 / 19 | 0.25 |
-| sniper | 13 / 27 / 8 | 0.27 |
-| merchant | 13 / 25 / 10 | 0.27 |
-| rammer | 14 / 20 / 14 | 0.29 |
-| thorns | 14 / 22 / 12 | 0.29 |
-| inferno | 15 / 29 / 4 | 0.31 |
-| grinder | 18 / 20 / 10 | 0.38 |
-| last_stand | 23 / 19 / 6 | 0.48 |
-| acid_eater | 26 / 19 / 3 | 0.54 |
-| demolition | 37 / 7 / 4 | 0.77 |
+| thorns | 11 / 21 / 16 | 0.23 |
+| fortress | 12 / 25 / 11 | 0.25 |
+| gale | 13 / 30 / 5 | 0.27 |
+| steam | 15 / 12 / 21 | 0.31 |
+| rammer | 22 / 18 / 8 | 0.46 |
+| grinder | 22 / 25 / 1 | 0.46 |
+| overclock | 22 / 21 / 5 | 0.46 |
+| merchant | 23 / 18 / 7 | 0.48 |
+| deep_freeze | 23 / 12 / 13 | 0.48 |
+| shock_chain | 23 / 17 / 8 | 0.48 |
+| reactor | 25 / 20 / 3 | 0.52 |
+| sniper | 30 / 12 / 6 | 0.62 |
+| inferno | 31 / 17 / 0 | 0.65 |
+| last_stand | 33 / 11 / 4 | 0.69 |
+| demolition | 34 / 12 / 2 | 0.71 |
+| acid_eater | 36 / 12 / 0 | 0.75 |
 
-**Values tried after the review** (player win rate, 48 fights):
+**What moved since the branch review:**
+- The suites drove the player `ai`, which is the Corsair body's `brawler`: every build, snipers too, rammed
+  the enemy until the fight ended. Against a Tower it climbed the front and lay on its back for 25-50 s of
+  the fight, which read as a strong enemy or a draw. They drive `approach` now, so rates do not compare with
+  older tables.
+- Enemy-only hulls: the Siege Dozer (guns at y 8 and 1 instead of -3 and -15) and the War Cutter (mass 900,
+  four part slots). On the same archetypes the stock Dozer lost 59 of 80 fights to the player, the first
+  Siege Dozer 48.
+  Tried and dropped: Dozer wheels tucked to 5, 7 or 9 cells (the enemy tips over), friction 0.05 and mass
+  300 (no help); Cutter mass 500 (still tips). Melee brawlers on the War Cutter lie flipped 18-24 s, so
+  those stay on the Corsair.
+- HP: frost_warden 450 to 600, tempest 450 to 550, longshot 500 to 600, last_dance 500 to 540, boiler_king
+  450 to 540, thorn_queen 530 to 540, bulwark 650 to 700, oil_baron 700 to 600, scrap_rat 350 to 320.
+  Pools: frost_warden gains the Cannon and heavier guns; bulwark's guns weigh 4.
+- Body Freeze halves regen instead of stopping it. Frost Warden and Tempest: 21 draws of 96 before, 18 after.
 
-| archetype | tried HP | win rate |
-|---|---|---|
-| frost_warden | 700 / **450** | 0.04 (flagged) / 0.15 |
-| tempest | 700 / **450** | 0.02 (flagged) / 0.17 |
-| furnace_lord | 550 / **450** | 0.04 (flagged) / 0.10 |
-| piledriver | 550 / **400** | 0.04 (flagged) / 0.10 |
-| longshot | 650 / **500** | 0.15 / 0.25 |
-| battering_ram | 550 / **450** | 0.17 / 0.23 |
-| last_dance | 550 / **500** | 0.23 / 0.27 |
-| storm_caller | 850 / **700** | 0.73 / 0.81 |
-
-Weak tier (starting kit, 10 fights each): scrap_rat 350, bottle_cook 600 and puddle_jumper 450 all 5 of 10.
+Weak tier (starting kit, 10 fights each): scrap_rat 320 6 of 10, bottle_cook 600 and puddle_jumper 450 5 of 10.
 
 What the body and style changes were for:
-- The Dozer's muzzles sit above a low hull: from its hold its shots passed over a Cutter or a Corsair.
-  Its kiters also lay flipped most of the fight. Every archetype now drives a Corsair.
+- The stock Dozer's muzzles sit above a low hull and a light Cutter tips, hence the enemy-only hulls.
 - A brawler whose weapons shoot drives onto its target and fires over it, so those approach and hold.
 - Past about 250 cells of parts a Corsair stalls on the arena's bump (`ChEnemyGenerator.LOAD`).
 
+Intended: a bolt hits along a 1-cell line and is drawn 3 wide; hit shapes need not match sprites.
+
 Open:
-- **Frost locks both sides.** Freeze on the body stops energy regen, so a fight with many frost cells
-  ends as two chariots with no energy. frost_warden and tempest draw most. A part and status question.
-- **Level shots graze low hulls.** A bolt hits along a 1-cell line but is drawn 3 wide. Widening the hit
-  makes shots strike a same-height hull before the parts on it, so it was left alone.
+- **A pushed Tower still flips a Barge.** The fix above is to the measurement: a chariot that keeps driving
+  into a Tower still climbs it onto its back.
+- **Melee brawlers draw.** battering_ram, piledriver and sawmill draw about 4 in 10 fights.
 - **A lob only lands from the nose.** At the 50-cell hold a lob from a rear slot falls short.

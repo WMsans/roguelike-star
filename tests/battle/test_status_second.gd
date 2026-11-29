@@ -184,13 +184,17 @@ func test_freeze_pauses_cooldown_speedup_doubles_slow_halves() -> void:
 	_complete()
 
 
-func test_body_freeze_pauses_regen() -> void:
+func test_body_freeze_halves_regen() -> void:
 	var c := _chariot(0, Vector2.ZERO, [])
 	c.energy = ChEnergy.new(10, 4)
 	c.energy.value = 0.0
 	c.statuses.stacks[ChStatuses.FREEZE] = 2
 	_tick(_ctx([c]), 0.5)
-	assert_near(c.energy.value, 0.0, 0.0001, "no regen while the body is frozen")
+	assert_near(c.energy.value, 1.0, 0.0001, "half of 4/s for half a second")
+	# Stopping or quartering it left both chariots of a frost fight with no energy: a draw.
+	c.statuses.stacks[ChStatuses.SLOW] = 2
+	_tick(_ctx([c]), 0.5)
+	assert_near(c.energy.value, 2.0, 0.0001, "Slow on top takes no more")
 	_complete()
 
 

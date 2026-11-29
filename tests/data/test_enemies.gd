@@ -97,3 +97,38 @@ func test_the_boss_has_the_most_hp() -> void:
 			most = maxi(most, hp)
 	assert_true(boss >= most, "the weakest boss (%d) tops everyone before (%d)" % [boss, most])
 	_complete()
+
+
+# Every silhouette is met often, and in more than one tier's fights.
+func test_the_roster_drives_every_hull() -> void:
+	var catalog := ChCatalog.load_default()
+	var all := ChEnemyArchetype.load_all()
+	var met := {}
+	var tiers := {}
+	for id in all:
+		var shape := catalog.body(all[id].body_id).type_name
+		met[shape] = met.get(shape, 0) + 1
+		tiers.get_or_add(shape, {})[all[id].tier] = true
+	for shape in ["Wedge", "Tower", "Barge"]:
+		assert_true(met.get(shape, 0) >= 5, "%s drives %d of 19" % [shape, met.get(shape, 0)])
+		assert_true(tiers.get(shape, {}).size() >= 3, "%s is met in %s" % [shape, tiers.get(shape, {}).keys()])
+	_complete()
+
+
+# A level shot off the front slot meets a Cutter: its muzzle is no higher than the Cutter's hull and no
+# lower than the ground. Heights are above the tyres' foot (a tyre's radius under the wheel slots).
+func test_front_guns_reach_a_low_hull() -> void:
+	var catalog := ChCatalog.load_default()
+	var cutter := catalog.body(&"cutter")
+	var all := ChEnemyArchetype.load_all()
+	for id in all:
+		var body := catalog.body(all[id].body_id)
+		var mounts := body.wheel_slots()
+		var front := Vector2(-INF, 0.0)
+		for i in body.slots.size():
+			if not mounts.has(i) and body.slots[i].x > front.x:
+				front = body.slots[i]
+		# Above the wheel slots' line, against the Cutter's own hull above its wheel slots plus a part on it.
+		var up: float = body.slots[mounts[0]].y - front.y
+		assert_true(up >= 0.0 and up <= cutter.size.y + 4.0, "%s: the front gun is %.1f up" % [id, up])
+	_complete()

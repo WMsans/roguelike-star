@@ -45,7 +45,7 @@ So 1 Speedup gives exactly 1 extra second of cooldown, and 1 Slow takes away hal
   amount (rounded down). Jumped Shock doesn't jump again, except from a Wet part, where it jumps
   one more hop.
 - **Statuses on the body**, which has no cooldown:
-  - Freeze pauses energy regen.
+  - Freeze halves energy regen, with or without Slow or Speedup.
   - Speedup doubles energy regen and Slow halves it.
   - Flame, Acid and Shock hit HP, and Block protects HP.
 - **Decay ticks:** all statuses tick together once per second, on a shared battle clock.

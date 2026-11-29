@@ -31,6 +31,7 @@ var mass: float = 0.0
 var friction: float = 0.0
 var restitution: float = -1.0
 var drive_style: StringName = &""  # &"brawler", &"kiter" or empty
+var enemy_only: bool = false  # an enemy's own hull: the shop never offers it
 var type_name: String = ""  # "Wedge", "Tower", "Barge": shown in the garage
 
 

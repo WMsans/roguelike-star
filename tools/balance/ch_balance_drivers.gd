@@ -3,7 +3,7 @@ class_name ChBalanceDrivers extends RefCounted
 # The drive policies a headless fight can give a side. There is no input in a headless run, so
 # the player side needs one too. Each is a ChBattle.drivers entry: func(battle, side) -> float.
 
-const POLICIES := ["ai", "hold", "charge", "kite", "brawl"]
+const POLICIES := ["ai", "hold", "charge", "kite", "brawl", "approach"]
 
 
 static func make(policy: String) -> Callable:
@@ -20,6 +20,8 @@ static func make(policy: String) -> Callable:
 			return func(battle, side): return battle.ai_drive(side, &"kiter")
 		"brawl":
 			return func(battle, side): return battle.ai_drive(side, &"brawler")
+		"approach":  # close to weapon range and hold, whatever the body's own style
+			return func(battle, side): return battle.ai_drive(side, &"approach")
 	return func(battle, side): return battle.ai_drive(side)
 
 

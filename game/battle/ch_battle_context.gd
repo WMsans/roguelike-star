@@ -1016,10 +1016,11 @@ func _tick_chariot(chariot: ChChariotRuntime, delta: float, direction: float, pr
 
 
 func _regen_mult(chariot: ChChariotRuntime) -> float:
-	# The body's statuses set the pool's regen: Freeze stops it, Speedup doubles it, Slow halves it.
+	# The body's statuses set the pool's regen: Freeze halves it whatever else is there,
+	# Speedup doubles it, Slow halves it.
 	var s := chariot.statuses
 	if s.count(ChStatuses.FREEZE) > 0:
-		return 0.0
+		return 0.5
 	if s.count(ChStatuses.SPEEDUP) > 0:
 		return 2.0
 	return 0.5 if s.count(ChStatuses.SLOW) > 0 else 1.0
