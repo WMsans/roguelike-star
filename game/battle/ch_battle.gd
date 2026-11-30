@@ -56,8 +56,8 @@ var ai: ChEnemyAI = null  # the enemy's drive decision
 var camera: Camera2D = null
 var pcam: PhantomCamera2D = null  # the live shot: the host under $Camera drives it from here
 var hud: ChBattleHud = null  # the HUD itself, a Control under the $HUD CanvasLayer
-var badges: Node2D = null  # status stack numbers, in screen pixels on the HUD layer
 var feedback: ChBattleFeedback = null  # the bus listener that turns this fight's events into beats
+var status_fx: ChStatusFx = null  # ongoing pixel FX for active statuses on hulls and parts
 var outcome := &""  # what this fight decided, once _step names it; "" while neither hull is dead
 var _hdr_before := false  # the viewport's use_hdr_2d before this battle turned it on
 var _camera_primed := false  # the live camera has been put on a composed frame at least once
@@ -128,9 +128,6 @@ func _build_hud() -> void:
 	backdrop.vignette_alpha = 0.35
 	$HUD.add_child(backdrop)
 	$HUD.add_child(hud)
-	badges = Node2D.new()
-	badges.draw.connect(_draw_badges)
-	$HUD.add_child(badges)
 
 
 func start(player_layout: ChChariotLayout, enemy_layout: ChChariotLayout,
@@ -197,6 +194,7 @@ func start(player_layout: ChChariotLayout, enemy_layout: ChChariotLayout,
 	# The bus's events, played: one listener key for the seven types, held here so the fight keeps it.
 	feedback = ChBattleFeedback.new(ctx, hud)
 	feedback.subscribe()
+	status_fx = ChStatusFx.new(world, seed)
 	# CONTRACT: `finished` is the fight's end, not an announcement made while it runs. It fires once,
 	# from the last statement of start() on every leg, with `ticking` false - the loop has stopped, or
 	# never started - so a listener may free this node on any later frame: there is no suspended
@@ -308,6 +306,7 @@ func _exit_tree() -> void:
 		# The feedback holds ctx and the bus holds the feedback, so dropping the listener is what
 		# lets this fight's bus/context/runtime graph go; without it every fight leaks one.
 		ctx.bus.unsubscribe_all(feedback)
+	status_fx = null
 	if world != null:
 		Feedback.unbind_shake()
 		Feedback.unbind_world()
@@ -353,6 +352,8 @@ func _step(delta: float) -> void:
 			and is_instance_valid(player.chassis_visual):
 		Feedback.play(&"nudge", player.chassis_visual)
 	_show_ready()
+	if status_fx != null:
+		status_fx.tick(delta, ctx.chariots)
 	stepped.emit(ctx)
 	# The world runs its own simulation steps on the physics frames this tick awaited, which is the
 	# seam ChProjectile flies on (Task 13's ruling): adding world.step here would run the sim twice
@@ -439,9 +440,8 @@ func _player_drive() -> float:
 
 
 func _hud_tick() -> void:
-	# The HUD reads the fight's numbers, then the badges redraw over the parts they mark.
+	# The HUD reads the fight's numbers.
 	hud.show_state(player, enemy, ctx.volley_cost(player))
-	badges.queue_redraw()
 
 
 func _camera_at() -> void:
@@ -521,27 +521,3 @@ static func hull_box(chariot: ChChariotRuntime) -> Rect2:
 	# The chassis box in arena cells, the same reading ChBehaviour's _hull_box takes.
 	var size := Vector2(maxi(1, chariot.body_def.size.x), maxi(1, chariot.body_def.size.y))
 	return Rect2(chariot.anchor_world() - size * 0.5, size)
-
-
-func _draw_badges() -> void:
-	# Stack numbers in screen pixels: each holder's world box goes through the world's canvas transform,
-	# so the pixel font keeps its crisp size at every zoom.
-	if badges == null or world == null:
-		return
-	var t := world.get_global_transform_with_canvas()
-	var k := t.get_scale().abs()
-	for rig in [player, enemy]:
-		if rig == null or not _alive(rig):
-			continue
-		var hull := hull_box(rig)
-		var top := (t * hull.position).y
-		for part in rig.parts:
-			if part.def == null or part.body == null or not is_instance_valid(part.body):
-				continue
-			var size := Vector2(maxi(1, part.def.size.x), maxi(1, part.def.size.y))
-			var box := Rect2(t * (part.anchor_world() - size * 0.5), size * k)
-			top = minf(top, box.position.y)
-			if part.statuses.any():
-				ChStatusBadge.draw(badges, part.statuses, box.get_center().x, ChStatusBadge.part_baseline(box))
-		if rig.statuses.any():
-			ChStatusBadge.draw(badges, rig.statuses, (t * hull.get_center()).x, ChStatusBadge.hull_baseline(top))

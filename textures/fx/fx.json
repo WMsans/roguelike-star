@@ -166,5 +166,75 @@
    12
   ],
   "columns": 5
+ },
+ "puff_acid": {
+  "fps": 30,
+  "loop": false,
+  "frames": 19,
+  "size": [
+   24,
+   24
+  ],
+  "pivot": [
+   12,
+   12
+  ],
+  "columns": 5
+ },
+ "puff_shock": {
+  "fps": 30,
+  "loop": false,
+  "frames": 12,
+  "size": [
+   28,
+   28
+  ],
+  "pivot": [
+   14,
+   14
+  ],
+  "columns": 4
+ },
+ "puff_speedup": {
+  "fps": 30,
+  "loop": false,
+  "frames": 16,
+  "size": [
+   20,
+   24
+  ],
+  "pivot": [
+   10,
+   14
+  ],
+  "columns": 5
+ },
+ "puff_slow": {
+  "fps": 30,
+  "loop": false,
+  "frames": 19,
+  "size": [
+   20,
+   24
+  ],
+  "pivot": [
+   10,
+   10
+  ],
+  "columns": 5
+ },
+ "puff_block": {
+  "fps": 30,
+  "loop": false,
+  "frames": 15,
+  "size": [
+   20,
+   20
+  ],
+  "pivot": [
+   10,
+   10
+  ],
+  "columns": 4
  }
 }

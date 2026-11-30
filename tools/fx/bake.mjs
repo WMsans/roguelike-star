@@ -38,6 +38,11 @@ const FX = {
       palette: ["#1a171c", "#26222e", "#3d3846", "#5a5463", "#7e7887", "#a7a1ad", "#d0cad2", "#f1ecee"],
     },
   ],
+  puff_acid: ["chariot/acid-puff", {}],
+  puff_shock: ["chariot/shock-arc", {}],
+  puff_speedup: ["chariot/speedup-puff", {}],
+  puff_slow: ["chariot/slow-puff", {}],
+  puff_block: ["chariot/block-glint", {}],
 };
 
 const cats = join(pixelfx, "src/fx/categories.js");
