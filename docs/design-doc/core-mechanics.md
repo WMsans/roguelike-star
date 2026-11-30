@@ -27,7 +27,7 @@ References:
 - HP does not carry over between battles, as in Balatro and The Bazaar. Every battle starts at
   full HP with the build intact.
 - Each elite has a modifier that changes the rules of that fight, like Balatro's boss blinds.
-  Examples: fire damage is reduced, the enemy must be killed within a time limit, or chains are
+  Examples: fire damage is reduced, the lava sea (3.1) rises early, or chains are
   weakened.
 - Each boss also has a modifier, like Balatro's showdown blinds. Boss modifiers are stronger
   versions of some of the elite modifiers.
@@ -37,6 +37,9 @@ References:
 ### 3.1 Win condition
 
 - Each chariot has a single HP number on its body. HP reaching 0 is the only way to win or lose.
+- After 60 s a lava sea rises from the pit's floor, swallowing the terrain row by row up to the
+  ceiling. Chariots float on it and burn, both sides alike, until one dies. A time-limit elite's
+  lava rises at 40 s, a time-limit boss's at 30 s.
 
 ### 3.2 Control
 

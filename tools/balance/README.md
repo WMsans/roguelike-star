@@ -123,7 +123,7 @@ one fight. The stdout table abbreviates some names: `starved_s` = `energy_starve
 Per matchup (`AGG`): `fights`, `wins`, `losses`, `draws`, `aborted`, `win_rate`,
 `mean_fight_seconds`, `aborted_seeds`, `draw_seeds`, and `player` / `enemy` side means.
 
-- `win_rate` = player wins / non-aborted fights. A draw (nobody dead after 60 s) counts as a fight.
+- `win_rate` = player wins / non-aborted fights. A draw (nobody dead after 60 s, when the game's lava would rise; the runner stops there) counts as a fight.
 - `mean_fight_seconds` averages non-aborted fights; a draw counts as 60.
 - Side and part values are means over the non-aborted fights.
 

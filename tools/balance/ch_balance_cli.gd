@@ -101,7 +101,11 @@ func _fight(m: ChBalanceMatchup, seed: int) -> Dictionary:
 	var results: Array[StringName] = []
 	battle.finished.connect(func(r: StringName): results.append(r))
 	# CONTRACT (ChBattle.start): every path emits `finished`, aborted included, so this never hangs.
-	await battle.start(m.player, m.enemy_for(seed), m.catalog, seed)
+	# A sample ends where the lava would start: it measures the builds, and the dummy suites measure
+	# 60 s of DPS on a hull that cannot die.
+	var rules := ChFightRules.new()
+	rules.tick_limit = ChBattle.LAVA_TICK
+	await battle.start(m.player, m.enemy_for(seed), m.catalog, seed, rules)
 	var fight := stats.fight(seed, results[0] if not results.is_empty() else &"aborted")
 	battle.free()
 	return fight

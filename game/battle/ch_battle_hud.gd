@@ -144,14 +144,19 @@ func _banner_over() -> void:
 
 
 func show_countdown(seconds_left: int) -> void:
-	# Only a time-limit fight calls this (ChBattle.start), which is what keeps a timer off every other
-	# fight's HUD. The label is made on the first call and written in place after that.
+	# The seconds until the lava rises: ChBattle.start calls this through a whole time-limit fight and
+	# through any other fight's last seconds before the lava. The label is made on the first call and written in place after that.
 	if countdown == null:
 		countdown = _top_label(MARGIN + COUNTDOWN_OFF)
 		countdown.add_theme_constant_override("outline_size", ChUi.PX)
 		countdown.add_theme_color_override("font_outline_color", ChUi.INK)
 		add_child(countdown)
 	countdown.text = "%d s" % seconds_left
+
+
+func hide_countdown() -> void:
+	if countdown != null:
+		countdown.visible = false
 
 
 func _top_label(top: float) -> Label:

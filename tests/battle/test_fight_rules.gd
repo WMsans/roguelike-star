@@ -14,7 +14,7 @@ const TICK := 1.0 / 60.0  # one fight tick, ChBattle's own clock step
 const BODY_HP := 100  # every rig's HP here, so a hit's arithmetic reads
 const DAMAGE := 40  # the brief's deal_hit number: half of it is all a halved fire hit may cost
 const TALL_HP := 100000  # a hull no 30-tick fight can end
-const TICK_LIMIT := 30  # the tick-limit fight's rule: half a second, not the 3600-tick budget
+const TICK_LIMIT := 30  # the tick-limit fight's rule: half a second, not the whole budget
 
 
 # The body every rig here sits on: 10x6 with four slots on its top row, the rig test_context.gd and
@@ -90,7 +90,7 @@ func test_of_numbers() -> void:
 	var none := ChFightRules.new()
 	assert_eq(none.modifier, &"", "the plain rule names no modifier")
 	assert_near(none.fire_mult, 1.0, 0.0001, "nothing halves the damage")
-	assert_eq(none.tick_limit, ChBattle.FIGHT_TICKS, "the fight keeps its whole 60 s budget")
+	assert_eq(none.tick_limit, ChBattle.FIGHT_TICKS, "the fight keeps its whole budget")
 	assert_near(none.chain_pass, 1.0, 0.0001, "every delivery goes through")
 	assert_eq(none.banner_text(), "", "and there is nothing to banner")
 	var fire := ChFightRules.of(&"fire_halved", false)
@@ -102,12 +102,12 @@ func test_of_numbers() -> void:
 	assert_near(fire_boss.fire_mult, 0.25, 0.0001, "the boss quarters it")
 	assert_eq(fire_boss.banner_text(), "Fire damage halved", "the same banner, no number in it")
 	var time := ChFightRules.of(&"time_limit", false)
-	assert_eq(time.tick_limit, 40 * 60, "an elite gives 40 s of ticks")
-	assert_eq(time.banner_text(), "Kill it in 40 s", "and banners the number it gave")
+	assert_eq(time.lava_tick, 40 * 60, "an elite's lava rises at 40 s")
+	assert_eq(time.banner_text(), "Lava rises in 40 s", "and banners the number it gave")
 	assert_near(time.fire_mult, 1.0, 0.0001, "no other number moves")
 	var time_boss := ChFightRules.of(&"time_limit", true)
-	assert_eq(time_boss.tick_limit, 30 * 60, "the boss gives 30 s")
-	assert_eq(time_boss.banner_text(), "Kill it in 30 s", "and banners that one")
+	assert_eq(time_boss.lava_tick, 30 * 60, "the boss's at 30 s")
+	assert_eq(time_boss.banner_text(), "Lava rises in 30 s", "and banners that one")
 	var chains := ChFightRules.of(&"chains_weak", false)
 	assert_near(chains.chain_pass, 0.5, 0.0001, "an elite passes half the chain deliveries")
 	assert_eq(chains.banner_text(), "Chains weakened", "and names it")
@@ -216,11 +216,12 @@ func test_tick_limit() -> void:
 	battle.finished.connect(func(result: StringName): sink.append(result))
 	var rules := ChFightRules.new()
 	rules.tick_limit = TICK_LIMIT
+	rules.lava_tick = TICK_LIMIT
 	await battle.start(_player_layout(), _enemy_layout(), _fight_catalog(TALL_HP, TALL_HP), 12345, rules)
 	assert_eq(results.size(), 1, "the short fight announced exactly one result")
 	assert_eq(results, [&"draw"], "nobody died inside 30 ticks, so it is a draw")
 	assert_near(battle.ctx.time, TICK_LIMIT * TICK, TICK,
-		"and it spent the rule's %d ticks, not the 3600-tick budget" % TICK_LIMIT)
+		"and it spent the rule's %d ticks, not the whole budget" % TICK_LIMIT)
 	assert_true(battle.hud.countdown != null, "a time-limit fight put a countdown on the HUD")
 	# The wiring the modifier needs, read while the fight is over: the context got a rule to work from,
 	# and a fight that asked for no modifier got no chain handicap and no banner.
@@ -290,7 +291,7 @@ func test_run_rules_for_its_fight() -> void:
 	if boss.modifier == &"fire_halved":
 		assert_near(boss.fire_mult, 0.25, 0.0001, "the boss quarters fire")
 	elif boss.modifier == &"time_limit":
-		assert_eq(boss.tick_limit, 30 * 60, "the boss gives 30 s")
+		assert_eq(boss.lava_tick, 30 * 60, "the boss's lava rises at 30 s")
 	else:
 		assert_near(boss.chain_pass, 0.25, 0.0001, "the boss passes a quarter of the deliveries")
 	var normal := run.rules(0)

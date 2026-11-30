@@ -102,7 +102,7 @@ func test_hud_shows_the_volley_shortfall() -> void:
 # bus is counted as well, so the test cannot pass by the fight never having had an event to show.
 # The fixtures it starts with are ChTest's, shared with test_battle.gd: the brief's kit, the cook (a Corsair)
 # with its HP overridden so one Rocket hit ends it, and the same three-field catalog override.
-const FIGHT_FRAMES := 4000  # start()'s 3600-tick budget plus the frames the arena takes to stream
+const FIGHT_FRAMES := ChBattle.FIGHT_TICKS + 400  # start()'s tick budget plus the frames the arena takes to stream
 const DOZER_HP := 30
 
 

@@ -36,7 +36,9 @@ func test_never_pressing_leaves_every_triggered_part_ready_and_unfired() -> void
 	var results: Array[StringName] = []
 	battle.finished.connect(func(r): results.append(r))
 	var catalog := _fight_catalog(100000, 100000)
-	await battle.start(_player_layout(), _enemy_layout(), catalog, 12345)
+	var rules := ChFightRules.new()
+	rules.tick_limit = ChBattle.LAVA_TICK  # the lava would break parts
+	await battle.start(_player_layout(), _enemy_layout(), catalog, 12345, rules)
 	var f := stats.fight(12345, results[0])
 	var checked := 0
 	for side in 2:

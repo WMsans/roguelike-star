@@ -15,6 +15,7 @@ const FIGHT_SECONDS := 60.0  # the brief's ceiling: a headless fight has to fini
 const TICK := 1.0 / 60.0
 const ENEMY_HP := 30  # the Dozer's HP overridden
 const TALL_HP := 100000  # a hull no fight ends: enough HP that only the time limit can decide
+const LAVA_HP := 3000  # about twice the run's biggest hull
 
 
 # The seam every fight test uses: connect to finished, start the fight, then let frames run.
@@ -204,7 +205,7 @@ func test_camera_first_tick_is_the_shot_in_a_real_fight() -> void:
 			% [battle.pcam.zoom.x, ChBattle.ZOOM_WIDEST])
 	# Spent to its result before the free: ChBattle.start's contract forbids freeing the scene while its
 	# coroutine is suspended (ch_battle.gd's CONTRACT note above the tick loop). The low-HP catalog
-	# keeps that cheap - this fight is over in 124 of its 3600 ticks.
+	# keeps that cheap - this fight is over in 124 of its ticks.
 	var frames := 0
 	while battle.ticking and frames < CHAIN_FRAMES:
 		await Engine.get_main_loop().process_frame
@@ -312,15 +313,22 @@ func test_fight_stops_at_result() -> void:
 	_complete()
 
 
-# Review Focus 5, the fight's half: a fight that runs out its time with both hulls standing names a
-# draw rather than saying nothing. ChMain's half (the panel that shows it) is Task 6's.
-func test_timeout_is_draw() -> void:
+# The stalemate breaker: two idle hulls nobody shoots at die to the lava sea, so the fight names a real
+# result. The HP is the run's last enemies' size, not a hull the lava has no time to burn.
+func test_lava_decides_a_stalemate() -> void:
+	assert_eq(ChBattle.lava_rect(-1).size.y, 0, "no lava before its tick")
+	assert_eq(ChBattle.lava_rect(0), Rect2i(0, 179, 480, 1), "it starts as the pit's bottom row")
+	assert_eq(ChBattle.lava_rect(1 << 20), ChBattle.ARENA, "and stops at the ceiling")
 	var battle := _battle_scene()
+	battle.pressers = [func(_b, _s): return false, func(_b, _s): return false]
+	battle.holders = [func(_b, _s): return false, func(_b, _s): return false]
+	battle.drivers = [func(_b, _s): return 0.0, func(_b, _s): return 0.0]
 	var results := await _fight(battle, _player_layout(), _enemy_layout(),
-		_fight_catalog(TALL_HP, TALL_HP), 12345)
-	assert_eq(results.size(), 1, "the fight that ran out its time announced exactly one result")
-	assert_eq(results, [&"draw"], "the time limit reads as a draw, not a win or a loss")
-	assert_near(battle.ctx.time, FIGHT_SECONDS, TICK, "and it spent its whole tick budget first")
+		_fight_catalog(LAVA_HP, LAVA_HP), 12345)
+	assert_eq(results.size(), 1, "the fight announced exactly one result")
+	assert_true(results[0] in [&"win", &"loss"], "the lava decided it, not a draw")
+	assert_true(battle.ctx.time > FIGHT_SECONDS, "after the lava started")
+	assert_eq(battle.world.get_material_at(Vector2i(240, 178)), &"lava", "and the pit's floor is lava")
 	assert_true(not battle.ticking, "the loop ended on its own budget")
 	battle.free()
 	_complete()
@@ -348,9 +356,9 @@ func test_finished_after_ticking_stops() -> void:
 # Everything above this line drives one seam in isolation. These two drive the shipped scene with a
 # build made through the garage's own drop path, hold the fight's own drive keys the way a player
 # holds D, and read what the fight's own event bus said. ChBattle has no stop, so each of these
-# pays its fight to the end - at its own result if one arrives, otherwise at its 3600-frame budget -
+# pays its fight to the end - at its own result if one arrives, otherwise at its tick budget -
 # and both drive through the shipped scene's real tick loop.
-const CHAIN_FRAMES := 4000  # the 3600-frame budget, plus the frames the arena takes to stream
+const CHAIN_FRAMES := ChBattle.FIGHT_TICKS + 400  # the tick budget, plus the frames the arena takes to stream
 const DRIVE_ON := 0.9  # seconds of held direction
 const DRIVE_OFF := 0.3  # seconds released, so a press can pay the ready parts (drive is paid first)
 # 3 s of fight: the player has driven, the cook has not arrived. It was 2 s on the old box Corsair; the

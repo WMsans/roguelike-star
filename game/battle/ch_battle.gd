@@ -25,7 +25,11 @@ signal stepped(ctx: ChBattleContext)
 const ARENA := Rect2i(0, 0, 480, 180)
 const VIEW := Vector2(1280, 720)  # project.godot's viewport: the HUD lays out in these pixels
 const TICK := 1.0 / 60.0  # one 60 fps frame: the delta every part, cooldown and pool counts against
-const FIGHT_TICKS := 3600  # 60 s of ticks: the ceiling the brief gives a fight
+const LAVA_TICK := 3600  # 60 s of ticks: when the lava sea starts to rise from the pit's floor
+const LAVA_ROW_TICKS := 12  # ticks per cell row the sea rises: 14 s to the surface, 36 s to the ceiling
+# The last resort, 60 s past a normal fight's lava: a build the lava cannot burn down ends in a draw.
+const FIGHT_TICKS := 7200
+const COUNTDOWN_TICKS := 600  # every fight counts down the last 10 s before the lava
 const WORLD_WAIT := 600  # frames the world is given to load before the arena fill starts
 const CAMERA_MARGIN := 48.0  # cells of arena kept beside both chariots when the camera zooms
 const ZOOM_WIDEST := 4.0  # the pull-back bound: its view is 320x180 cells, exactly the pit's height
@@ -220,16 +224,20 @@ func start(player_layout: ChChariotLayout, enemy_layout: ChChariotLayout,
 	# banner text, so it gets no banner at all.
 	if rules.banner_text() != "":
 		hud.show_banner(rules.banner_text())
-	# A time-limit fight is the only one with a shorter budget than FIGHT_TICKS, and the only one that
-	# shows a countdown: the HUD makes that label on the first call, so no other fight ever has one.
-	var timed := rules.tick_limit < ChBattle.FIGHT_TICKS
 	# One ctx.tick per awaited frame until someone dies: _step stores the result it sees and the break
-	# ends the fight. A fight with no result still spends its tick budget, so a draw is
-	# the fight's own budget running out and never another node's clock.
+	# ends the fight. From rules.lava_tick on the lava sea rises, which burns both sides until one dies;
+	# the tick budget behind it is only the backstop that keeps a fight finite.
+	# A time-limit fight (an earlier lava) counts down from its start, every other one near the end.
+	var count_from := rules.lava_tick if rules.lava_tick < LAVA_TICK else COUNTDOWN_TICKS
 	for tick in rules.tick_limit:
+		_raise_lava(tick - rules.lava_tick)
 		_step(TICK)
-		if timed:
-			hud.show_countdown(ceili((rules.tick_limit - tick) / 60.0))
+		var left := rules.lava_tick - tick
+		if left > 0 and left <= count_from:
+			hud.show_countdown(ceili(left / 60.0))
+		elif left == 0:
+			hud.hide_countdown()
+			hud.show_banner("The lava rises")
 		if outcome != &"":
 			break
 		await get_tree().process_frame
@@ -237,8 +245,24 @@ func start(player_layout: ChChariotLayout, enemy_layout: ChChariotLayout,
 	# The world's own switch (pixel_world.cpp:331 gates the sim step on it) goes off with the loop, so
 	# a finished fight leaves nothing simulating behind it - which is what makes the free above safe.
 	world.simulating = false
-	# The loop ended with neither hull dead: the time limit ran out, and that is a result too.
+	# The loop ended with neither hull dead: even the lava decided nothing, and that is a result too.
 	finished.emit(outcome if outcome != &"" else &"draw")
+
+
+func _raise_lava(since: int) -> void:
+	# The sea's level climbs one row per LAVA_ROW_TICKS from the arena's bottom to its ceiling, taking
+	# terrain and all. The whole sea is written again at each row, so nothing that sinks, cools or
+	# blasts into it opens a hole. Bodies are stamped over the cells each sim step, so the fill cannot
+	# eat them; they float on it (the engine's buoyancy) and gain Flame from the cells they touch.
+	if since < 0 or since % LAVA_ROW_TICKS != 0:
+		return
+	world.fill_rect(lava_rect(since), &"lava")
+
+
+static func lava_rect(since: int) -> Rect2i:
+	var rows := clampi(since / LAVA_ROW_TICKS + 1, 0, ARENA.size.y) if since >= 0 else 0
+	return Rect2i(ARENA.position.x, ARENA.end.y - rows, ARENA.size.x, rows)
+
 
 static func result_for(player_dead: bool, enemy_dead: bool) -> StringName:
 	# Review Focus 4: both chariots reaching 0 HP on one tick is the player's loss. A Ring of Fire

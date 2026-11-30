@@ -201,7 +201,7 @@ These are from the §2 examples. They handicap the player.
 | Modifier | Elite | Boss version |
 |---|---|---|
 | Fire damage reduced | the player's fire damage ×0.5: hits from fire-tagged parts, and burn ticks on the enemy | ×0.25 |
-| Time limit | kill within 40 s or lose | 30 s |
+| Time limit | the lava sea rises at 40 s, not 60 s | 30 s |
 | Chains weakened | each delivery to a player-side event listener goes through with 50% chance (seeded) | 25% |
 
 - At run start, each of the three elites draws a modifier from the run RNG. The boss draws one and uses its
