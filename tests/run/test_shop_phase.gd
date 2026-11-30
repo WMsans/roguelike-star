@@ -103,6 +103,29 @@ func test_option_rules() -> void:
 	_complete()
 
 
+func test_rolls_no_duplicate_items() -> void:
+	# A shop's shelf and a pack's row never show the same item twice: three cards, three ids, over the
+	# three card stages of 50 seeds (some rolls are shops, some packs, so both go through _roll_items).
+	for run_seed in 50:
+		var phase := _phase(run_seed)
+		while not phase.done():
+			var at := -1
+			for i in phase.options.size():
+				if phase.options[i]["kind"] != &"resource":
+					at = i
+					break
+			if at < 0:
+				break
+			assert_true(phase.pick(at), "seed %d stage %d opens card %d" % [run_seed, phase.stage, at])
+			var seen: Array = []
+			for item in phase.items:
+				assert_true(not seen.has(item["id"]),
+					"seed %d stage %d offers %s once" % [run_seed, phase.stage, item["id"]])
+				seen.append(item["id"])
+			phase.next()
+	_complete()
+
+
 func test_themes_threshold() -> void:
 	var phase := _phase()
 	var themes: Array[StringName] = phase.available_themes()
