@@ -235,9 +235,10 @@ func _roll_options() -> void:
 
 func _roll_items(option: Dictionary) -> void:
 	# Three cards: a rarity from the 60/30/10 weights, then one of the theme's defs at that rarity.
+	# Each pick is erased from the pool, so no two cards on the row are the same item.
 	items.clear()
 	var pool := _pool(option[&"theme"])
-	for i in 3:
+	for i in mini(3, pool.size()):
 		var rarity: StringName = ChPrices.roll_rarity(run.rng)
 		var at_rarity: Array = []
 		for candidate in pool:
@@ -248,6 +249,7 @@ func _roll_items(option: Dictionary) -> void:
 			# in the theme will do rather than leaving a hole in the row.
 			at_rarity = pool
 		var def = at_rarity[run.rng.randi_range(0, at_rarity.size() - 1)]
+		pool.erase(def)
 		items.append({
 			&"id": def.id,
 			&"is_body": def is ChBodyDef,
