@@ -55,6 +55,7 @@ var pcam: PhantomCamera2D = null  # the live shot: the host under $Camera drives
 var hud: ChBattleHud = null  # the HUD itself, a Control under the $HUD CanvasLayer
 var marks: Node2D = null  # the per-part markers, drawn in the world layer
 var feedback: ChBattleFeedback = null  # the bus listener that turns this fight's events into beats
+var status_fx: ChStatusFx = null  # ongoing pixel FX for active statuses on hulls and parts
 var outcome := &""  # what this fight decided, once _step names it; "" while neither hull is dead
 var _hdr_before := false  # the viewport's use_hdr_2d before this battle turned it on
 var _camera_primed := false  # the live camera has been put on a composed frame at least once
@@ -199,6 +200,7 @@ func start(player_layout: ChChariotLayout, enemy_layout: ChChariotLayout,
 	# The bus's events, played: one listener key for the seven types, held here so the fight keeps it.
 	feedback = ChBattleFeedback.new(ctx, hud)
 	feedback.subscribe()
+	status_fx = ChStatusFx.new(world, seed)
 	# CONTRACT: `finished` is the fight's end, not an announcement made while it runs. It fires once,
 	# from the last statement of start() on every leg, with `ticking` false - the loop has stopped, or
 	# never started - so a listener may free this node on any later frame: there is no suspended
@@ -293,6 +295,7 @@ func _exit_tree() -> void:
 		# The feedback holds ctx and the bus holds the feedback, so dropping the listener is what
 		# lets this fight's bus/context/runtime graph go; without it every fight leaks one.
 		ctx.bus.unsubscribe_all(feedback)
+	status_fx = null
 	if world != null:
 		Feedback.unbind_shake()
 		Feedback.unbind_world()
@@ -338,6 +341,8 @@ func _step(delta: float) -> void:
 			and is_instance_valid(player.chassis_visual):
 		Feedback.play(&"nudge", player.chassis_visual)
 	_show_ready()
+	if status_fx != null:
+		status_fx.tick(delta, ctx.chariots)
 	stepped.emit(ctx)
 	# The world runs its own simulation steps on the physics frames this tick awaited, which is the
 	# seam ChProjectile flies on (Task 13's ruling): adding world.step here would run the sim twice

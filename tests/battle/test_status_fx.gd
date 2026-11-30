@@ -187,3 +187,21 @@ func test_clean_chariot_spawns_nothing_and_puff_cap_holds() -> void:
 	assert_true(spawned > 0 and spawned <= ChStatusFx.MAX_PUFFS_PER_TICK,
 		"per-tick puff cap holds (%d <= %d)" % [spawned, ChStatusFx.MAX_PUFFS_PER_TICK])
 	_complete()
+
+
+func test_battle_wires_status_fx_without_perturbing_bus_rng() -> void:
+	var battle := _track(ResourceLoader.load("res://game/battle/battle.tscn").instantiate() as ChBattle)
+	assert_true(not ("badges" in battle), "ChBattle has no badges property")
+	assert_true("status_fx" in battle, "ChBattle exposes status_fx")
+	var world: PixelWorld = await make_world()
+	var bus := ChEventBus.new()
+	bus.rng.seed = 42
+	var state_before := bus.rng.state
+	var rig := _make_test_rig(world, 2)
+	rig.statuses.stacks[ChStatuses.FLAME] = 4
+	rig.parts[0].statuses.stacks[ChStatuses.ACID] = 3
+	rig.parts[1].statuses.stacks[ChStatuses.SHOCK] = 2
+	var sfx := ChStatusFx.new(world, 42)
+	sfx.tick(ChBattle.TICK, [rig])
+	assert_eq(bus.rng.state, state_before, "ChStatusFx never advances ctx.bus.rng")
+	_complete()
