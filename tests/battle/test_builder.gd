@@ -186,8 +186,8 @@ func test_part_mass_reaches_the_physics() -> void:
 		joined += 1
 	world.step(1)
 	var pixels: float = saw.body.get_mass()
-	assert_true(pixels > saw.def.mass + 1.0,
-		"its pixels alone are heavier than the def mass (%.1f vs %.1f)" % [pixels, saw.def.mass])
+	assert_true(absf(pixels - saw.def.mass) > 1.0,
+		"its handle's pixel mass differs from the def mass (%.1f vs %.1f)" % [pixels, saw.def.mass])
 	runtime.settle_mass()
 	assert_near(saw.body.get_mass(), saw.def.mass, 0.5, "settle_mass puts the def mass on the joined body")
 	# The same one-shot rule the chassis mass has: a mass set later is never put back.
@@ -393,12 +393,14 @@ func test_mirror_x_flips_anchor() -> void:
 	var layout := _mount(&"corsair", [[[1], &"ice_pick"]])
 	var runtime: ChChariotRuntime = ChChariotBuilder.build(world, _parent(), layout, ChCatalog.load_default(), 1, ORIGIN, true)
 	var part := _part_of(runtime, [1])
-	# Read before any physics tick: the builder pinned the handle at the mirrored slot anchor and
-	# shifted the body centre forward along its facing by mount_offset.
+	# Read before any physics tick: the builder pinned the handle's body at the mirrored slot anchor
+	# and shifted the visual sprite forward along its facing by mount_offset.
 	assert_eq(part.joint.global_position, Vector2(ORIGIN.x - 21, ORIGIN.y + 5), "joint mirrored to origin.x - 21")
 	assert_eq(part.anchor_world(), Vector2(ORIGIN.x - 21, ORIGIN.y + 5), "anchor mirrored to origin.x - 21")
-	assert_eq(part.body.global_position, Vector2(ORIGIN.x - 21 + part.def.mount_offset.x, ORIGIN.y + 5),
-		"body centre offset along facing from the mirrored slot")
+	assert_eq(part.body.global_position, Vector2(ORIGIN.x - 21, ORIGIN.y + 5),
+		"handle body sits at the mirrored slot")
+	assert_eq(part.visual.global_position, Vector2(ORIGIN.x - 21 + part.def.mount_offset.x, ORIGIN.y + 5),
+		"visual centre offset along facing from the mirrored slot")
 	world.free()
 	_complete()
 
@@ -672,8 +674,12 @@ func test_melee_handle_sits_on_slot_and_extends_reach() -> void:
 	assert_true(saw != null, "the chainsaw mounted")
 	assert_true(saw.def.mount_offset.x > 0.0, "chainsaw carries a positive forward mount_offset")
 	assert_eq(saw.joint.global_position, slot_at, "the hinge pins the handle to the slot")
+	assert_eq(saw.body.global_position, slot_at, "the collider body sits on the handle at the slot")
+	assert_eq(saw.body.body_size, Vector2i(4, saw.def.size.y), "only the handle has a collider, not the attack blade")
+	assert_eq(saw.visual.position, saw.def.mount_offset, "visual shifts forward by mount_offset")
+	assert_eq(saw.outline.position, saw.def.mount_offset, "outline shifts forward with the visual")
 	assert_eq(saw.anchor_world(), slot_at, "anchor_world stays at the slot for proximity")
-	assert_eq(saw.center_world(), slot_at + saw.def.mount_offset, "body centre sits mount_offset ahead of the slot")
+	assert_eq(saw.center_world(), slot_at + saw.def.mount_offset, "sprite centre sits mount_offset ahead of the slot")
 	var box: Rect2 = saw.behaviour._reach_box()
 	var expected_tip := slot_at.x + saw.def.mount_offset.x + saw.def.size.x * 0.5 + 0.5 + saw.def.reach
 	assert_near(box.end.x, expected_tip, 0.01, "reach box extends from the forward-shifted blade tip")
@@ -683,11 +689,58 @@ func test_melee_handle_sits_on_slot_and_extends_reach() -> void:
 	var enemy: ChChariotRuntime = ChChariotBuilder.build(world, _parent(), layout.mirrored(), catalog, 1, enemy_origin, true)
 	var foe_saw := _part_of(enemy, [2])
 	assert_eq(foe_saw.joint.global_position, enemy_slot, "enemy hinge pins handle to mirrored slot")
+	assert_eq(foe_saw.body.global_position, enemy_slot, "enemy handle collider sits on mirrored slot")
+	assert_eq(foe_saw.visual.position, Vector2(-foe_saw.def.mount_offset.x, foe_saw.def.mount_offset.y),
+		"enemy visual shifts left by mount_offset")
 	assert_eq(foe_saw.anchor_world(), enemy_slot, "enemy anchor_world stays at mirrored slot")
 	assert_eq(foe_saw.center_world(), enemy_slot - Vector2(foe_saw.def.mount_offset.x, -foe_saw.def.mount_offset.y),
-		"enemy body centre extends left toward the player")
+		"enemy sprite centre extends left toward the player")
 	var foe_box: Rect2 = foe_saw.behaviour._reach_box()
 	var expected_foe_tip := enemy_slot.x - foe_saw.def.mount_offset.x - foe_saw.def.size.x * 0.5 - 0.5 - foe_saw.def.reach
 	assert_near(foe_box.position.x, expected_foe_tip, 0.01, "enemy reach box extends left from its shifted blade tip")
+	world.free()
+	_complete()
+
+
+func test_melee_attack_blade_has_no_collision() -> void:
+	# The protruding attack blade of a melee weapon (chainsaw) must not collide with enemy bodies or
+	# terrain: placing a free box directly over the blade's visual span (well clear of the 4x4 handle)
+	# produces zero separation force, and a raycast through the blade hits nothing.
+	var world: PixelWorld = await make_world()
+	world.simulating = false
+	var catalog := ChCatalog.load_default()
+	var layout := _mount(&"cutter", [[[2], &"chainsaw"]])
+	var player: ChChariotRuntime = ChChariotBuilder.build(world, _parent(), layout, catalog, 0, ORIGIN, false)
+	var saw := _part_of(player, [2])
+	assert_true(saw != null, "the chainsaw mounted")
+	player.chassis.gravity_scale = 0.0
+	saw.body.gravity_scale = 0.0
+	# Place a foreign-group rigid box right on top of the chainsaw's extended blade (x = anchor + 28,
+	# where the blade extends to anchor + 32), well clear of the 4x4 handle and the cutter chassis.
+	var blade_spot := saw.anchor_world() + Vector2(28, 0)
+	var target := PixelRigidBody.new()
+	target.texture = ChTextures.box(4, 4, Color(0.8, 0.2, 0.2))
+	target.pixel_material = &"wood"
+	target.gravity_scale = 0.0
+	target.collision_group = 2
+	target.position = blade_spot
+	_parent().add_child(target)
+	target.world = target.get_path_to(world)
+	for _frame in 30:
+		await Engine.get_main_loop().process_frame
+		world.step(1)
+	assert_true(target.global_position.distance_to(blade_spot) < 0.5,
+		"foreign body overlapping the chainsaw blade is not pushed away (moved %.2f)"
+		% target.global_position.distance_to(blade_spot))
+	# Remove the foreign box and verify a vertical raycast through the blade hits nothing,
+	# while a raycast through the handle still hits the handle body.
+	target.free()
+	await Engine.get_main_loop().process_frame
+	world.step(1)
+	var blade_ray: Dictionary = world.raycast(blade_spot + Vector2(0, -10), blade_spot + Vector2(0, 10))
+	assert_true(blade_ray.is_empty(), "raycast across the protruding chainsaw blade hits no collider")
+	var handle_at := saw.anchor_world()
+	var handle_ray: Dictionary = world.raycast(handle_at + Vector2(0, -10), handle_at + Vector2(0, 10))
+	assert_true(not handle_ray.is_empty(), "raycast across the chainsaw handle still hits a collider")
 	world.free()
 	_complete()

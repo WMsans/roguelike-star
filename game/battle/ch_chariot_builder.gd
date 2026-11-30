@@ -74,11 +74,22 @@ static func build(world: PixelWorld, parent: Node, layout: ChChariotLayout, cata
 		var look := ChTextures.ringed(texture.get_image()) if hand else texture
 		if hand:
 			texture = ChTextures.solid(texture.get_image())
-		# Elongated weapons place their handle on the slot (`at`) while their body centre sits
-		# mount_offset ahead along their facing; the joint still pins at `at`.
+		# Elongated melee weapons mount their handle on the slot (`at`) and extend their attack
+		# part forward by mount_offset: only the handle collides, while the protruding blade/bar is
+		# purely visual and deals damage through its reach box.
 		var body_offset := Vector2(-def.mount_offset.x if node.flipped else def.mount_offset.x, def.mount_offset.y)
-		var body := _body(parent, world, texture, _material(def.material), def.size, at + body_offset, PixelRigidBody.SHAPE_CIRCLE if wheel else PixelRigidBody.SHAPE_HULL, group)
-		(visual_of(body) as Sprite2D).texture = look
+		var has_attack_extension := def.mount_offset != Vector2.ZERO
+		var body_size := def.size
+		if has_attack_extension:
+			body_size = Vector2i(
+				maxi(1, def.size.x - int(roundf(absf(def.mount_offset.x) * 2.0))),
+				maxi(1, def.size.y - int(roundf(absf(def.mount_offset.y) * 2.0))))
+			texture = ChTextures.box(body_size.x, body_size.y, def.color)
+		var body := _body(parent, world, texture, _material(def.material), body_size, at, PixelRigidBody.SHAPE_CIRCLE if wheel else PixelRigidBody.SHAPE_HULL, group)
+		var visual := visual_of(body) as Sprite2D
+		visual.texture = look
+		if has_attack_extension:
+			visual.position = body_offset
 		if wheel:
 			body.friction = def.wheel_friction
 		var other_body: PixelRigidBody = holder.body if holder != null else runtime.chassis
@@ -99,7 +110,7 @@ static func build(world: PixelWorld, parent: Node, layout: ChChariotLayout, cata
 		part_runtime.rate = def.energy_per_second
 		part_runtime.cooldown = def.cooldown
 		part_runtime.body = body
-		part_runtime.visual = visual_of(body)
+		part_runtime.visual = visual
 		if def.cooldown > 0.0 or def.is_continuous():
 			# Only a part a button can fire or hold can be lit. White, because ChBattle tints it (HDR) when lit.
 			# z -1 under the Visual so the ring never covers the art; hidden until a part is ready.
@@ -107,6 +118,8 @@ static func build(world: PixelWorld, parent: Node, layout: ChChariotLayout, cata
 			ring.name = "Outline"
 			ring.texture = ChTextures.outline(look.get_image(), Color.WHITE)
 			ring.centered = true
+			if has_attack_extension:
+				ring.position = body_offset
 			ring.z_index = -1
 			ring.visible = false
 			body.add_child(ring)
