@@ -249,7 +249,7 @@ func test_parts_have_real_sizes() -> void:
 	# at ChPartDef's 1x1 default samples and reaches from a footprint the part does not have.
 	var catalog := ChCatalog.load_default()
 	for pair in [
-		[&"ice_pick", Vector2i(8, 3)],
+		[&"ice_pick", Vector2i(18, 3)],
 		[&"chainsaw", Vector2i(34, 4)],
 		[&"flamethrower", Vector2i(8, 4)],
 		[&"igniter", Vector2i(4, 4)],

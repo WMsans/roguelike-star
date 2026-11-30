@@ -46,8 +46,8 @@ func test_chainsaw_15_damage_per_tick() -> void:
 func test_drill_12_damage_per_tick() -> void:
 	var ctx := await duel([[[7], &"drill"]], [], 60.0)
 	var foe: ChChariotRuntime = ctx.chariots[1]
-	# Rock in front of the tip (the reach box ends at x 209.5), clear of the enemy hull at 190.
-	ctx.world.fill_rect(Rect2i(200, 130, 12, 12), &"rock")
+	# Rock in front of the tip (the reach box ends at x 222.5), clear of the enemy hull at 190.
+	ctx.world.fill_rect(Rect2i(213, 130, 12, 12), &"rock")
 	var dug := sink(ctx, ChEvent.CELLS_DUG)
 	var before := foe.hp
 	await step(ctx, TICK, false, true)

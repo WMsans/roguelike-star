@@ -56,12 +56,11 @@ func test_start_kit() -> void:
 		assert_true(slot < body.slots.size(), "the wheel mount %d is one of the Cutter's slots" % slot)
 		assert_eq(body.slots[slot].y, body.size.y / 2.0,
 			"wheel mount %d sits on the hull's bottom edge, where the wheels carry the chariot" % slot)
-	var first_free := -1
+	var front_slot := -1
 	for i in body.slots.size():
-		if not wheels.has(i):
-			first_free = i
-			break
-	assert_eq(saws, [first_free], "the saw takes the first non-wheel slot")
+		if not wheels.has(i) and (front_slot == -1 or body.slots[i].x > body.slots[front_slot].x):
+			front_slot = i
+	assert_eq(saws, [front_slot], "the saw takes the frontmost non-wheel slot")
 	_complete()
 
 

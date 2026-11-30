@@ -30,10 +30,10 @@ const SPRITES := {
 		"gBBBBBBsWW",
 		".ddddddss."]],
 	&"cutter_chainsaw": [{"k": "1a1c2c", "O": "ef7d57", "y": "ffcd75", "r": "b13e53", "d": "333c57", "h": "c2d3dc", "m": "94b0c2", "x": "1a1c2c"}, [
-		"..hhhhhhh.....yOOOOy.h.h.h.h.h.h.h",
-		".hrrrrrrrd...yyOOOOrdhhhhhhhhhhhhh",
-		".hrrrrrrrd...rrOOOOrdmmmmmmmmmmmm.",
-		"..rrrrrrr.....rOOOOd.m.m.m.m.m.m.m"]],
+		".hh.yOOOOy.h.h.h.h.h.h.h.h.h.h.h.h",
+		"hrryyOOOOrdhhhhhhhhhhhhhhhhhhhhhhh",
+		"drrrrOOOOrdmmmmmmmmmmmmmmmmmmmmmm.",
+		".dd.rOOOOd.m.m.m.m.m.m.m.m.m.m.m.m"]],
 	&"flamethrower": [{"k": "1a1c2c", "y": "ffcd75", "O": "ef7d57", "r": "b13e53", "h": "94b0c2", "d": "333c57", "f": "ffcd75"}, [
 		".yO.....",
 		"yOOrhhhf",
@@ -136,10 +136,10 @@ const SPRITES := {
 		"mRRRdd",
 		".mmdd."]],
 	&"bloodsaw": [PAL, [
-		".rO.r.r.",
-		"rOOhhhWr",
-		"RRdmmmrm",
-		".RR.R.R."]],
+		".rO.r.h.r.h.r.h.r.",
+		"rOOhhhhhWWhhhhhhWr",
+		"RRdmmmmmrmmmmmmmrm",
+		".RR.R.d.R.d.R.d.R."]],
 	&"boiler": [PAL, [
 		".WCh..",
 		"yOObhm",
@@ -156,10 +156,10 @@ const SPRITES := {
 		"mdssgb",
 		"ddssb."]],
 	&"buzzsaw_arm": [PAL, [
-		"....hWh.",
-		"yOOhWmmW",
-		"Orddmddm",
-		"....dmd."]],
+		"..............hWh.",
+		"yOOhmmhhmmhhWhWmmW",
+		"Orddssddssddmdmddm",
+		"..............dmd."]],
 	&"cannon": [PAL, [
 		".yBh....h.",
 		"yBBhhhhhWm",
@@ -247,10 +247,10 @@ const SPRITES := {
 		"mLBC",
 		"dd.B"]],
 	&"drill": [PAL, [
-		"hhmm....",
-		"hmhmhmW.",
-		"mdmdmdWW",
-		"ddss...."]],
+		"hhmm..............",
+		"hmhmhmhmhmhmhmhmW.",
+		"mdmdmdmdmdmdmdmdWW",
+		"ddss.............."]],
 	&"dynamite_toss": [PAL, [
 		"..yE",
 		".rW.",
@@ -280,10 +280,10 @@ const SPRITES := {
 		".bb.",
 		"bbbb"]],
 	&"excavator": [PAL, [
-		"GGgg....",
-		"ggbbhhmm",
-		"bb..mmdd",
-		"....h.d."]],
+		"GGgg..............",
+		"ggbbhhmmddhhmmhhmm",
+		"bb....ssddmmddmmdd",
+		"..............h.d."]],
 	&"fan": [PAL, [
 		".hhmm.",
 		"hWC.Cm",
@@ -417,9 +417,9 @@ const SPRITES := {
 		".mppd.",
 		"..dd.."]],
 	&"ice_pick": [PAL, [
-		"hm..CC..",
-		"mLCCWWWC",
-		"dd..BB.."]],
+		"hm..CC............",
+		"mLCCLLLLCCCCWWWWWC",
+		"dd..BB............"]],
 	&"ice_scope": [PAL, [
 		".hm.",
 		"hCWC",
@@ -652,10 +652,10 @@ const SPRITES := {
 		".C..C.",
 		"L..L.."]],
 	&"ram_spike": [PAL, [
-		"hhmm....",
-		"hhmmhhW.",
-		"mmddmmWW",
-		"ddss...."]],
+		"hhmm............",
+		"hhmmhhhhhhhhhhW.",
+		"mmddmmmmmmmmmmWW",
+		"ddss............"]],
 	&"rangefinder": [PAL, [
 		".hhm.",
 		"hmrWW",
@@ -679,10 +679,10 @@ const SPRITES := {
 		"mdRRRddd",
 		".d.dd.s."]],
 	&"rotary_drill": [PAL, [
-		"gGmm....",
-		"gGhhghW.",
-		"bbddbdWW",
-		"uuss...."]],
+		"gGmm..............",
+		"gGhhghhhghhhghhhW.",
+		"bbddbdbdddbdddbdWW",
+		"uuss.............."]],
 	&"safe": [PAL, [
 		"hhhhmm",
 		"hmGGmd",
@@ -784,9 +784,9 @@ const SPRITES := {
 		"mbbdmC",
 		".ddd.."]],
 	&"stinger": [PAL, [
-		"gG........",
-		"GGhhhhhhWW",
-		"bbmmmm...."]],
+		"gG....................",
+		"GGhhhhhhhhhhhhhhhhhhWW",
+		"bbmmmmmmmmmmmm........"]],
 	&"storm_core": [PAL, [
 		".CEEC.",
 		"CEWWEC",

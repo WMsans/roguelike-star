@@ -55,11 +55,13 @@ static func start(seed: int, catalog: ChCatalog) -> ChRun:
 		var mounts := body.wheel_slots()
 		for mount in mounts:
 			run.layout.place([mount], &"roller")
+		var front_slot := -1
 		for i in body.slots.size():
-			if not mounts.has(i):
-				# The first slot that is not a wheel mount, i.e. the first one a weapon can use.
-				run.layout.place([i], &"chainsaw")
-				break
+			if not mounts.has(i) and (front_slot == -1 or body.slots[i].x > body.slots[front_slot].x):
+				front_slot = i
+		if front_slot != -1:
+			# The frontmost slot that is not a wheel mount.
+			run.layout.place([front_slot], &"chainsaw")
 	for index in ELITE_INDEXES + [LAST_INDEX]:
 		run.modifiers[index] = MODIFIERS[run.rng.randi_range(0, MODIFIERS.size() - 1)]
 	run._draw_opponents()

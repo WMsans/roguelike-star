@@ -122,8 +122,8 @@ func test_rotary_drill_digs_hardness_7_and_gains_block_per_cell() -> void:
 	var foe: ChChariotRuntime = ctx.chariots[1]
 	assert_true(drill != null, "the drill mounted")
 	# Steel is hardness 7 and obsidian 8, so the tip takes the steel wall and leaves the obsidian one.
-	var steel_rect := Rect2i(200, 130, 9, 12)
-	var obsidian_rect := Rect2i(209, 130, 9, 12)
+	var steel_rect := Rect2i(215, 130, 9, 12)
+	var obsidian_rect := Rect2i(224, 130, 9, 12)
 	ctx.world.fill_rect(steel_rect, &"steel")
 	ctx.world.fill_rect(obsidian_rect, &"obsidian")
 	var steel := int(ctx.world.count_materials(steel_rect).get(&"steel", 0))

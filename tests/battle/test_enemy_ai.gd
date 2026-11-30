@@ -113,17 +113,17 @@ func test_ranged_part_counts_in_reach_when_facing() -> void:
 
 
 func test_reach_is_not_counted_twice_for_an_offset_part() -> void:
-	# An Ice Pick (range 24, 8 cells long) mounted 10 cells off the chassis centre of a hull with
+	# An Ice Pick (range 32, 18 cells long) mounted 10 cells off the chassis centre of a hull with
 	# half-width 10, target_half 5. Reach is measured from the part's edge (anchor + half its length,
-	# so x 14 here), so the 24 + 5 = 29 cells past that edge are in reach: 30 past it is out, 6.5 is in.
+	# so x 19 here), so the 32 + 5 = 37 cells past that edge are in reach: 38 past it is out, 6.5 is in.
 	var pick := _part(&"ice_pick")
 	pick.body.global_position = Vector2(10.0, 0.0)
 	var rig := _rig([pick], 20.0, 20.0)
 	rig.energy.value = float(pick.def.energy_cost)  # below cap, above 60%
 	rig.energy.cap = 20.0
-	assert_true(not ChEnemyAI.should_press(rig, 44.0, 5.0),
-		"30 cells from the part's edge is out of reach, though within range + both halves")
-	assert_true(ChEnemyAI.should_press(rig, 20.5, 5.0), "6.5 cells from the edge is inside 24 + 5")
+	assert_true(not ChEnemyAI.should_press(rig, 57.0, 5.0),
+		"38 cells from the part's edge is out of reach, though within range + both halves")
+	assert_true(ChEnemyAI.should_press(rig, 25.5, 5.0), "6.5 cells from the edge is inside 32 + 5")
 	_complete()
 
 
@@ -272,7 +272,7 @@ func test_shot_range_for_projectile_weapons() -> void:
 	assert_near(ChEnemyAI.reach(_rig([_part(&"rocket_pod")], 20.0, 20.0)), 50.0, 0.001, "a lone rocket")
 	assert_near(ChEnemyAI.reach(_rig([_part(&"tnt_launcher")], 20.0, 20.0)), 50.0, 0.001,
 		"a weapon whose crate does the damage counts too")
-	assert_near(ChEnemyAI.reach(_rig([_part(&"rocket_pod"), _part(&"chainsaw")], 20.0, 20.0)), 24.0, 0.001,
+	assert_near(ChEnemyAI.reach(_rig([_part(&"rocket_pod"), _part(&"chainsaw")], 20.0, 20.0)), 36.0, 0.001,
 		"the shorter reach wins")
 	assert_true(is_inf(ChEnemyAI.reach(_rig([_part(&"shield_generator")], 20.0, 20.0))), "no weapon")
 	var broken := _part(&"rocket_pod")
