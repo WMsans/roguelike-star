@@ -52,7 +52,6 @@ func _gun_def(id: StringName, cost: int) -> ChPartDef:
 	def.energy_cost = cost
 	def.cooldown = 1.0
 	def.damage = DAMAGE
-	def.integrity = 100
 	def.size = Vector2i(2, 2)
 	def.charges = -1
 	return def
@@ -64,7 +63,6 @@ func _continuous_def(id: StringName, mode: StringName, reach: float, behaviour_p
 	def.energy_per_second = PER_SECOND
 	def.damage = DAMAGE
 	def.reach = reach
-	def.integrity = 100
 	def.size = Vector2i(2, 2)
 	def.charges = -1
 	# Loaded rather than preloaded: a fixture that no longer parses still builds a part, so a test's
@@ -392,7 +390,6 @@ func test_cooldown_mode_gates_the_volley() -> void:
 	def.mode = ChPartDef.MODE_PASSIVE
 	def.cooldown = 2.0
 	def.energy_cost = 1
-	def.integrity = 100
 	part.def = def
 	assert_true(not part.is_ready(), "a passive part is never ready, cooldown or not")
 	_complete()

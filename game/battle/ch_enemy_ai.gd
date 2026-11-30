@@ -22,13 +22,12 @@ static func front_gap(part: ChPartRuntime, hull_x: float, half_width: float) -> 
 static func reach(chariot: ChChariotRuntime, hull_x := NAN, half_width := 0.0) -> float:
 	# With the hull's place given, a part's reach counts from the nose rather than from its own edge.
 	# The shortest reach the chariot can bring to bear; INF when it carries no weapon that has one,
-	# which leaves decide holding still rather than charging in. A broken part is out of the fight, a
-	# passive (mode passive or wheel) brings nothing to bear, and a cooldown part with no charges
-	# left cannot fire.
+	# which leaves decide holding still rather than charging in. A passive (mode passive or wheel)
+	# brings nothing to bear, and a cooldown part with no charges left cannot fire.
 	var best := INF
 	for part in chariot.parts:
 		var def: ChPartDef = part.def
-		if def == null or part.broken:
+		if def == null:
 			continue
 		# A weapon that only freezes (U12) still has to be brought to bear; a Fan is no weapon.
 		var cells := def.reach if def.damage > 0 or def.tags.has("weapon") else 0.0

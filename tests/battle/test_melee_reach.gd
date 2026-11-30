@@ -32,7 +32,6 @@ func _melee_def(reach: float) -> ChPartDef:
 	def.energy_per_second = MELEE_PER_SECOND
 	def.damage = MELEE_DAMAGE
 	def.reach = reach
-	def.integrity = 100
 	def.size = Vector2i(2, 2)
 	def.charges = -1
 	# Loaded rather than preloaded: a broken fixture fails this test by name, not the whole file.

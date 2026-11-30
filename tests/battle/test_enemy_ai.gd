@@ -275,9 +275,6 @@ func test_shot_range_for_projectile_weapons() -> void:
 	assert_near(ChEnemyAI.reach(_rig([_part(&"rocket_pod"), _part(&"chainsaw")], 20.0, 20.0)), 36.0, 0.001,
 		"the shorter reach wins")
 	assert_true(is_inf(ChEnemyAI.reach(_rig([_part(&"shield_generator")], 20.0, 20.0))), "no weapon")
-	var broken := _part(&"rocket_pod")
-	broken.broken = true
-	assert_true(is_inf(ChEnemyAI.reach(_rig([broken], 20.0, 20.0))), "a broken one is out")
 	_complete()
 
 

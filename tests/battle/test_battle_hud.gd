@@ -134,7 +134,7 @@ func test_battle_has_no_ticker() -> void:
 	assert_eq(battle.hud.enemy_name.text, "Corsair", "the fight's own tick filled the enemy's name (the cook drives a Corsair)")
 	assert_eq(battle.hud.enemy_hp.text, "0 / 30", "and the HP it reads off the enemy it just killed")
 	var names: Array[StringName] = [ChEvent.PART_FIRED, ChEvent.HIT, ChEvent.STATUS_GAINED,
-		ChEvent.STATUS_LOST, ChEvent.PART_BROKEN, ChEvent.CELLS_CUT, ChEvent.ENERGY_GAINED]
+		ChEvent.STATUS_LOST, ChEvent.CELLS_CUT, ChEvent.ENERGY_GAINED]
 	for label in battle.hud.find_children("*", "Label", true, false):
 		# Contained rather than equal, so a feed that printed "part_fired x2" or "hit: 12" is caught
 		# by the same pin.

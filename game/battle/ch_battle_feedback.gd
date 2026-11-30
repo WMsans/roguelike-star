@@ -23,8 +23,7 @@ func _init(ctx: ChBattleContext, hud: ChBattleHud) -> void:
 func subscribe() -> void:
 	# One listener key (self) for every type, so unsubscribe_all(self) drops the lot.
 	for type in [ChEvent.PART_FIRED, ChEvent.HIT, ChEvent.STATUS_GAINED, ChEvent.STATUS_LOST,
-			ChEvent.PART_BROKEN, ChEvent.ENERGY_GAINED, ChEvent.HAZARD_HIT, ChEvent.HP_LOST,
-			ChEvent.INTEGRITY_LOST]:
+			ChEvent.ENERGY_GAINED, ChEvent.HAZARD_HIT, ChEvent.HP_LOST]:
 		_ctx.bus.subscribe(self, type, on_event)
 
 
@@ -34,9 +33,6 @@ func on_event(event: ChEvent) -> void:
 		return
 	if event.type == ChEvent.HP_LOST:
 		_hp_lost(event)
-		return
-	if event.type == ChEvent.INTEGRITY_LOST:
-		_integrity_lost(event)
 		return
 	var holder := event.source
 	if holder is ChChariotRuntime:
@@ -61,10 +57,6 @@ func on_event(event: ChEvent) -> void:
 		ChEvent.STATUS_LOST:
 			if ChEvent.thawed(event):
 				_play(&"thawed", source.visual)
-		ChEvent.PART_BROKEN:
-			_fx(&"fire_blast", source.visual)
-			# The part's own def colour, so a broken wheel's burst matches its art.
-			_play(&"broken", source.visual, {"color": source.def.color} if source.def != null else {})
 		ChEvent.ENERGY_GAINED:
 			# The Ember Battery sends what landed after the cap; 3 (its GAIN) is the fallback.
 			_play(&"energy", source.visual, {"amount": int(event.data.get("amount", 3))})
@@ -112,13 +104,6 @@ func _hp_lost(event: ChEvent) -> void:
 		return
 	var struck: ChChariotRuntime = _ctx.chariots[side]
 	_play(&"struck", struck.chassis_visual, {"amount": int(event.data.get("amount", 0))})
-
-
-func _integrity_lost(event: ChEvent) -> void:
-	# A part's status damage: the same number on the part that wore.
-	var part := event.source as ChPartRuntime
-	if part != null:
-		_play(&"struck", part.visual, {"amount": int(event.data.get("amount", 0))})
 
 
 func _body_status(event: ChEvent, body: ChChariotRuntime) -> void:

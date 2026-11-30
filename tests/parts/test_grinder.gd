@@ -100,7 +100,7 @@ func test_heavy_grinder_ramps_2_a_second_until_contact_breaks() -> void:
 	assert_true(grinder != null, "the grinder mounted")
 	# The enemy's wheels go, so the hull is the only body left to measure contact against.
 	for wheel in foe.wheels():
-		foe.break_part(wheel, ctx)
+		foe.parts.erase(wheel)
 	var hits := sink(ctx, ChEvent.HIT)
 	await step(ctx, TICK, false, true)
 	await step(ctx, 1.05, false, true)
@@ -282,7 +282,7 @@ func test_heavy_grinder_contact_is_read_with_the_button_up() -> void:
 	var grinder := of(ctx, 0, &"heavy_grinder")
 	var foe: ChChariotRuntime = ctx.chariots[1]
 	for wheel in foe.wheels():
-		foe.break_part(wheel, ctx)
+		foe.parts.erase(wheel)
 	await step(ctx, 1.05, false, true)
 	assert_eq(grinder.behaviour.seconds, 2, "two ticks of contact")
 	await step(ctx, 0.5)

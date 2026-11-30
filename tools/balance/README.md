@@ -117,8 +117,7 @@ at least 95% of the time. `--out` holds it under `rollup`.
 `FIGHT` is `{"seed", "result": "win"|"loss"|"draw"|"aborted", "fight_seconds", "sides": [PLAYER, ENEMY]}`:
 `sides[0]` is the player and `sides[1]` the enemy, each with the per-side metrics below for that
 one fight. The stdout table abbreviates some names: `starved_s` = `energy_starved_seconds`,
-`dmg/energy` = `damage_per_energy`, `ready_s` = `seconds_ready_unfired`. Part breakage
-(`broke_at_seconds`, `broke_fraction`) is only in `--out`.
+`dmg/energy` = `damage_per_energy`, `ready_s` = `seconds_ready_unfired`.
 
 Per matchup (`AGG`): `fights`, `wins`, `losses`, `draws`, `aborted`, `win_rate`,
 `mean_fight_seconds`, `aborted_seeds`, `draw_seeds`, and `player` / `enemy` side means.
@@ -157,8 +156,6 @@ Per part:
 | `energy_spent` | `firings × energy_cost` |
 | `damage_per_energy` | `damage_dealt / energy_spent`, `0` if it spent nothing |
 | `seconds_ready_unfired` | time it was ready (cooled down, intact, not frozen, charges left) and had not fired; large under `press: never`, or when the policy presses late |
-| `broke_at_seconds` | mean time it broke, over the fights it broke in; `-1` if it never broke |
-| `broke_fraction` | share of fights it broke in (aggregates only) |
 
 ## Suites
 

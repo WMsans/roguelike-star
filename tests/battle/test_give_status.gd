@@ -13,7 +13,6 @@ func _part(side: int, at: Vector2, size := Vector2i(4, 4)) -> ChPartRuntime:
 	p.def = ChPartDef.new()
 	p.def.size = size
 	p.side = side
-	p.integrity = 10
 	p.body = FakeBody.new()
 	p.body.global_position = at
 	return p
@@ -167,12 +166,9 @@ func test_body_touches_mounted_parts() -> void:
 	_complete()
 
 
-func test_give_status_ignores_broken_null_and_zero() -> void:
+func test_give_status_ignores_null_and_zero() -> void:
 	var p := _part(0, Vector2.ZERO)
-	var q := _part(0, Vector2(4, 0))
-	q.broken = true
-	var made := _ctx([_chariot(0, Vector2(1000, 1000), [p, q])])
-	assert_eq(made[0].give_status(q, ChStatuses.FLAME, 5), 0, "broken")
+	var made := _ctx([_chariot(0, Vector2(1000, 1000), [p])])
 	assert_eq(made[0].give_status(null, ChStatuses.FLAME, 5), 0, "null")
 	assert_eq(made[0].give_status(p, ChStatuses.FLAME, 0), 0, "zero")
 	assert_eq(made[1].size(), 0, "no events")

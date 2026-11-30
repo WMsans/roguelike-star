@@ -252,13 +252,6 @@ func test_battle_finishes() -> void:
 	var results := await _fight(battle, _player_layout(), _enemy_layout(), _fight_catalog(ENEMY_HP), 12345)
 	assert_eq(results.size(), 1, "the fight announced exactly one result")
 	assert_eq(results, [&"win"], "the fight ended with a win inside the 60 s ceiling")
-	# The markers have to sit on the parts at whatever zoom/pan the camera ends at, so they live under
-	# the world's Node2D (the Camera2D's transform carries them) rather than the HUD CanvasLayer.
-	assert_true(battle.marks.get_parent() == battle.world, "markers are parented to the world layer")
-	# Same reason on the other axis: 2D draw order sorts by z_index before tree order, so a marker at
-	# the bodies' own z sits under whichever hull or pile drew later and cannot be seen. Nothing under
-	# game/ or the builders sets z_index, so the bodies answer 0 and the marker layer must beat them.
-	assert_true(battle.marks.z_index > battle.player.chassis.z_index, "markers draw above the hulls")
 	battle.free()
 	_complete()
 
@@ -447,7 +440,7 @@ func _drive_fight_out(battle: Node2D) -> Dictionary:
 func _hear_all(battle: Node2D, heard: Array) -> void:
 	var key := RefCounted.new()
 	for type in [ChEvent.PART_FIRED, ChEvent.HIT, ChEvent.STATUS_GAINED, ChEvent.ENERGY_GAINED,
-		ChEvent.STATUS_LOST, ChEvent.CELLS_CUT, ChEvent.PART_BROKEN]:
+		ChEvent.STATUS_LOST, ChEvent.CELLS_CUT]:
 		battle.ctx.bus.subscribe(key, type, func(event: ChEvent): heard.append({
 			# "caught" and "frozen" are a holder's first Flame or Freeze stack.
 			"type": &"caught" if ChEvent.caught_fire(event)
@@ -646,7 +639,6 @@ func _runner_def() -> ChPartDef:
 	def.damage = 10
 	def.reach = 24.0
 	def.energy_per_second = PER_SECOND
-	def.integrity = 100
 	def.size = Vector2i(2, 2)
 	def.charges = -1
 	def.behaviour = load(MELEE_FIXTURE)

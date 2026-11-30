@@ -108,11 +108,9 @@ func test_guardian_core_takes_a_neighbours_hit_and_gains_half_block() -> void:
 	var foe := of(ctx, 1, &"reinforced_frame")
 	assert_true(core != null and neighbour != null and foe != null, "the parts mounted")
 	var hits := sink(ctx, ChEvent.HIT)
-	var neighbour_integrity := neighbour.integrity
-	var core_integrity := core.integrity
+	var hp_before := ctx.chariots[0].hp
 	ctx.deal_hit(foe, neighbour.body, 20)
-	assert_eq(neighbour.integrity, neighbour_integrity, "the neighbour takes no wear")
-	assert_eq(core.integrity, core_integrity - 10, "the core takes the hit instead")
+	assert_eq(ctx.chariots[0].hp, hp_before - 20, "the chariot pays the hit once either way")
 	assert_eq(hits.size(), 1, "one hit landed")
 	assert_true(hits[0].data["target_part"] == core, "redirected onto the guardian core")
 	assert_eq(core.statuses.count(ChStatuses.BLOCK), 10, "and it gains half the 20 as Block")

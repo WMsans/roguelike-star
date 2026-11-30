@@ -16,14 +16,12 @@ const BATTLE_STARTED: StringName = &"battle_started"  # emitted once by the firs
 const PART_FIRED: StringName = &"part_fired"
 const PART_SKIPPED: StringName = &"part_skipped"  # a ready part the volley's pool refused; data: cost
 const HIT: StringName = &"hit"
-const PART_BROKEN: StringName = &"part_broken"
 const CELLS_CUT: StringName = &"cells_cut"
 const CELLS_SPAWNED: StringName = &"cells_spawned"  # data: material, count, at; source = the part
 const CELLS_DUG: StringName = &"cells_dug"  # data: count; no source part
 const ENERGY_GAINED: StringName = &"energy_gained"  # data: amount
 const HEALED: StringName = &"healed"  # data: amount; source = the chariot
 const HP_LOST: StringName = &"hp_lost"  # data: amount, before, after, cause; source = attacker or null
-const INTEGRITY_LOST: StringName = &"integrity_lost"  # data: amount, cause; source = the part
 const BLOCK_ABSORBED: StringName = &"block_absorbed"  # data: amount, attacker; source = the holder
 const STATUS_GAINED: StringName = &"status_gained"  # data: status, amount, before, cause, from
 const STATUS_LOST: StringName = &"status_lost"  # data: status; attacker on a hit that spent the last Block

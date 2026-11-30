@@ -184,8 +184,8 @@ func test_dynamite_50_damage_after_two_seconds() -> void:
 	_complete()
 
 
-# Review Focus 3: the fuse belongs to the fight, so a Toss broken mid-fuse still explodes.
-func test_dynamite_outlives_its_thrower() -> void:
+# Review Focus 3: the fuse belongs to the fight, so it burns on the fight's clock.
+func test_dynamite_fuse_burns_on_the_fight_clock() -> void:
 	var ctx := await duel([[[7], &"dynamite_toss"]], [], 95.0)
 	var foe: ChChariotRuntime = ctx.chariots[1]
 	var toss := of(ctx, 0, &"dynamite_toss")
@@ -193,10 +193,8 @@ func test_dynamite_outlives_its_thrower() -> void:
 	await step(ctx, 6.1, false, false, 0.0, true)
 	await step(ctx, TICK, true, false, 0.0, true)
 	await step(ctx, 4.5, false, false, 0.0, true)
-	ctx.chariots[0].break_part(toss, ctx)
-	assert_true(toss.broken, "the Toss broke mid-fuse")
 	await step(ctx, 2.0, false, false, 0.0, true)
-	assert_eq(blasts.size(), 1, "the explosion still came without its thrower")
+	assert_eq(blasts.size(), 1, "the explosion came on the fuse's own clock")
 	assert_true(foe.hp < foe.max_hp, "and it still hurt the enemy")
 	_complete()
 
@@ -310,17 +308,14 @@ func test_hull_damage_parts_pay_the_hull_at_range() -> void:
 			[&"spiked_shield", 6.1, 25]]:
 		var ctx := await duel([[[6], row[0]]], [[[0], &"spare_cell"]], 120.0)
 		var foe: ChChariotRuntime = ctx.chariots[1]
-		var cell := of(ctx, 1, &"spare_cell")
 		await step(ctx, row[1])
 		match row[0]:
 			&"pyre": ctx.give_status(foe, ChStatuses.FLAME, 7)
 			&"absolute_zero": ctx.give_status(foe, ChStatuses.FREEZE, 7)
 			&"spiked_shield": ctx.give_status(ctx.chariots[0], ChStatuses.BLOCK, 25)
 		var before := foe.hp
-		var integrity := cell.integrity
 		await step(ctx, TICK, true)
 		assert_eq(before - foe.hp, row[2], "%s pays its damage at 120 cells" % row[0])
-		assert_eq(cell.integrity, integrity, "%s hits the hull, not the part" % row[0])
 		_free_tracked()
 	_complete()
 

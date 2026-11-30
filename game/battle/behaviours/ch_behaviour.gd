@@ -1,11 +1,10 @@
 class_name ChBehaviour extends RefCounted
 
-# The base a part's behaviour script extends (Tasks 12-14 file one per part): `part` plus six
+# The base a part's behaviour script extends (Tasks 12-14 file one per part): `part` plus the
 # hooks, all no-ops here, so a behaviour overrides only the ones it needs. A part with no behaviour
 # (ChPartDef.behaviour left null until Tasks 12-14 set it) is never asked any of them.
 # A behaviour is also the listener its subscriptions are keyed on: ChBattleContext calls setup so
-# the behaviour subscribes itself, and ChChariotRuntime.break_part unsubscribes that same listener
-# when the part it drives breaks.
+# the behaviour subscribes itself.
 
 var part: ChPartRuntime = null  # the part this behaviour drives
 
@@ -15,14 +14,7 @@ var part: ChPartRuntime = null  # the part this behaviour drives
 func setup(ctx: ChBattleContext) -> void:
 	pass
 
-# Called once when the part breaks, after break_part has taken this behaviour off the bus and
-# before the part's PART_BROKEN goes out: whatever the behaviour holds that outlives process - a
-# looping fx riding the world - is stopped here, since the tick no longer calls process.
-# shortcut: the base holds nothing, so it does nothing; a behaviour that owns a node overrides it.
-func teardown() -> void:
-	pass
-
-# Called once ChBattleContext.tick has paid this part's energy cost. The loop resets the cooldown
+# Once ChBattleContext.tick has paid this part's energy cost. The loop resets the cooldown
 # and spends a charge right after this, so a behaviour cannot skip either.
 # shortcut: the base does nothing, and a part with no behaviour is never asked in the first place.
 func fire(ctx: ChBattleContext) -> void:
@@ -62,14 +54,10 @@ func _reach_box(reach := -1.0) -> Rect2:
 	return Rect2(at - span, span * 2)
 
 # The live bodies in the fight, as [chariot, body, box] entries: each chariot's chassis plus its
-# unbroken parts, measured with ChBehaviour's own footprints. The emitters (Tasks 12-14) and the
-# melee scan below all want this same walk, so it exists once here and the side filter stays with
-# the caller that has one.
-# A broken part is out of the walk for the same reason ChBattleContext.part_of_body and chariot_of_body
-# skip it: its body lies on the ground and belongs to no chariot, so deal_hit drops a hit on it rather
-# than paying bare HP. A step takes this walk before it writes any cell, so what a step fills cannot
-# decide which bodies that step pays; a part broken by an earlier step stops paying for the rest of the
-# window, which is why a pinned window total holds while the target cannot break inside that window.
+# parts, measured with ChBehaviour's own footprints. The emitters (Tasks 12-14) and the melee scan
+# below all want this same walk, so it exists once here and the side filter stays with the caller
+# that has one. A step takes this walk before it writes any cell, so what a step fills cannot decide
+# which bodies that step pays.
 func _bodies(ctx: ChBattleContext) -> Array:
 	var bodies: Array = []
 	for chariot in ctx.chariots:
@@ -78,7 +66,7 @@ func _bodies(ctx: ChBattleContext) -> Array:
 		if chariot.chassis != null and is_instance_valid(chariot.chassis):
 			bodies.append([chariot, chariot.chassis, _hull_box(chariot)])
 		for foe in chariot.parts:
-			if foe.broken or foe.def == null:
+			if foe.def == null:
 				continue
 			# A part the builder never joined has no body to pay, so it never joins the walk.
 			# shortcut: is_instance_valid is the engine's own liveness check; a body freed later
@@ -89,9 +77,7 @@ func _bodies(ctx: ChBattleContext) -> Array:
 	return bodies
 
 # The nearest enemy body whose box overlaps the reach box, as its body rather than a part: deal_hit
-# resolves a body to a part hit or a chassis hit, which is ChDamage's own split. A broken part's body
-# lies on the ground and belongs to no chariot, so deal_hit drops a hit on it; skipping it here keeps
-# the swing from aiming at a wreck in the first place.
+# resolves a body to a part hit or a chassis hit, which is ChDamage's own split.
 func _nearest_enemy_body(ctx: ChBattleContext, box: Rect2) -> Object:
 	var at := part.anchor_world()
 	var best: Object = null
@@ -180,7 +166,7 @@ func modify_hit(ctx: ChBattleContext, hit: Dictionary) -> void:
 	# shortcut: no key is required, and a behaviour that changes nothing answers by doing nothing.
 	pass
 
-# Asked by ChBattleContext.deal_hit on every unbroken part of the side being hit, in mount order,
+# Asked by ChBattleContext.deal_hit on every part of the side being hit, in mount order,
 # after the source-side modifiers and before Block is read: the hit is the same Dictionary the entry
 # point built, so a mutation travels. A hook may set hit["target_part"] (redirect the hit to another
 # own part) or hit["block_holder"] (the holder whose Block soaks it; default the part struck, or the
@@ -190,11 +176,11 @@ func modify_incoming(ctx: ChBattleContext, hit: Dictionary) -> void:
 	pass
 
 # Asked by ChBattleContext.lose_hp when the loss would take the chariot to 0 HP or below: answer
-# true to survive at 1 HP, which ends the walk. The chariot's unbroken parts are asked in mount
-# order and the first true is the only one asked, so a save is once per blow, not per part.
-func prevent_death(ctx: ChBattleContext, chariot: ChChariotRuntime) -> bool:
+# the HP to survive at, or 0 for none. That answer ends the walk. The chariot's parts are asked in
+# mount order and only the first positive answer counts, so a save is once per blow, not per part.
+func prevent_death(ctx: ChBattleContext, chariot: ChChariotRuntime) -> int:
 	# shortcut: the base never saves its chariot, so a behaviour with no would-die trigger keeps this.
-	return false
+	return 0
 
 # Asked by ChRun.run_stat to fold a run-level stat, on a throwaway instance with part = null: base
 # returns the value unchanged, modifiers may raise or lower it.
@@ -221,7 +207,7 @@ func modify_gain(ctx: ChBattleContext, target: Object, status: StringName, amoun
 	return amount
 
 # --- Scopes ---------------------------------------------------------------------------------
-# All answer unbroken, non-benched own parts of this behaviour's part, other than `part` itself.
+# All answer non-benched own parts of this behaviour's part, other than `part` itself.
 
 # The own parts within ctx.range_of(part) (or linked to it), in mount order.
 func _neighbours(ctx: ChBattleContext, tag: StringName = "") -> Array[ChPartRuntime]:
@@ -239,15 +225,14 @@ func _front_part(ctx: ChBattleContext, tag: StringName = "") -> ChPartRuntime:
 func _back_part(ctx: ChBattleContext, tag: StringName = "") -> ChPartRuntime:
 	return _nearest_in_direction(ctx, tag, -1.0)
 
-# The parts bolted onto this one, unbroken.
+# The parts bolted onto this one.
 func _mounted() -> Array[ChPartRuntime]:
 	var out: Array[ChPartRuntime] = []
 	for child in part.children:
-		if not child.broken:
-			out.append(child)
+		out.append(child)
 	return out
 
-# This part's chariot's unbroken, non-benched parts other than part, matching tag if given.
+# This part's chariot's non-benched parts other than part, matching tag if given.
 func _own_parts(ctx: ChBattleContext, tag: StringName = "") -> Array[ChPartRuntime]:
 	var out: Array[ChPartRuntime] = []
 	var side := part.side
@@ -255,14 +240,14 @@ func _own_parts(ctx: ChBattleContext, tag: StringName = "") -> Array[ChPartRunti
 	if chariot == null:
 		return out
 	for other in chariot.parts:
-		if other == part or other.broken:
+		if other == part:
 			continue
 		if tag != "" and not other.def.tags.has(tag):
 			continue
 		out.append(other)
 	return out
 
-# The enemy chariot's unbroken, non-benched parts matching tag if given.
+# The enemy chariot's non-benched parts matching tag if given.
 func _enemy_parts(ctx: ChBattleContext, tag: StringName = "") -> Array[ChPartRuntime]:
 	var out: Array[ChPartRuntime] = []
 	var side := part.side
@@ -271,8 +256,6 @@ func _enemy_parts(ctx: ChBattleContext, tag: StringName = "") -> Array[ChPartRun
 	if chariot == null:
 		return out
 	for other in chariot.parts:
-		if other.broken:
-			continue
 		if tag != "" and not other.def.tags.has(tag):
 			continue
 		out.append(other)

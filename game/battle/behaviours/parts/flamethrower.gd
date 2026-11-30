@@ -7,7 +7,7 @@ const CELLS := 6  # fire cells a second, spread over the frames
 const NOZZLE := 5.0  # cells out from the anchor the flame leaves the barrel
 
 var spray_left := 0.0  # fire cells still owed this second
-var jet: ChFx = null  # the looping flame at the nozzle, held so a break can take it off the wreck
+var jet: ChFx = null  # the looping flame at the nozzle, held so process can fade it out
 
 func continuous_tick(ctx: ChBattleContext) -> bool:
 	var target := _beam_target(ctx)
@@ -39,7 +39,3 @@ func _spray_at(ctx: ChBattleContext) -> Vector2:
 	var at: Vector2 = holder.anchor_world() if holder != null else _spray_box(ctx).get_center()
 	return at + Vector2(ctx.bus.rng.randf_range(-1.0, 1.0), ctx.bus.rng.randf_range(-1.0, 1.0))
 
-func teardown() -> void:
-	if jet != null and is_instance_valid(jet):
-		jet.queue_free()
-	jet = null

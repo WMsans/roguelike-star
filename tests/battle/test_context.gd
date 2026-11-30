@@ -1,9 +1,9 @@
 extends ChTest
 
-# Task 10: the battle context — the per-tick loop, the single damage entry point (deal_hit), part
-# breaking (ChChariotRuntime.break_part) and the behaviour base Tasks 12-14 subclass.
-# World-backed: the rigs come out of ChChariotBuilder, so the joints break_part frees and the
-# anchors deal_hit's proximity modifiers measure against are the real ones.
+# Task 10: the battle context — the per-tick loop, the single damage entry point (deal_hit) and the
+# behaviour base Tasks 12-14 subclass.
+# World-backed: the rigs come out of ChChariotBuilder, so the anchors deal_hit's proximity modifiers
+# measure against are the real ones.
 # The behaviours are test doubles: ContextBehaviour below has the shape game/battle/behaviours/
 # ch_behaviour.gd ships (a `part` plus the five hooks), and each double overrides only the hook its
 # test counts. ChPartRuntime.behaviour is Object-typed and the context calls the hooks off an
@@ -15,9 +15,7 @@ const ORIGIN := Vector2(120, 140)  # near the surface, per Task 9's spawn ruling
 const FAR_ORIGIN := Vector2(320, 140)  # a second rig, clear of the first
 const TICK := 1.0 / 60.0  # one 60 fps frame: the delta the live game ticks at
 const PRESS := [true]  # the one rig presses every tick: a part fires the moment it is ready
-const READY_TICKS := 78  # over 1 s: a 1 s cooldown has gone ready and asked for energy
 const TWO_S_TICKS := 126  # 2.1 s: a 1 s cooldown gets two fires into this window
-const AFTER_BREAK_TICKS := 60  # the ticks a fight keeps running after something broke
 const THREE_S_TICKS := 186  # 3.1 s: a 1 s cooldown fires three times in this window
 const BODY_HP := 100  # every rig's HP, so a hit's arithmetic reads
 const DAMAGE := 20  # the damage every deal_hit below sends
@@ -43,9 +41,6 @@ class ContextBehaviour:
 
 	func modify_incoming(ctx, hit) -> void: pass
 
-	# A behaviour that held a looping fx would stop it here; these doubles hold none.
-	func teardown() -> void: pass
-
 # A double that counts the fires the loop owes it. Counting 2 fires in 2.1 s of ticks is the
 # whole loop: asked for energy, paid it, called fire, and reset the cooldown to get back here.
 class FireDouble:
@@ -56,32 +51,16 @@ class FireDouble:
 
 	func fire(ctx) -> void: fired += 1
 
-# A double whose fire takes another part out of the fight, the way a shot can break or freeze a
-# part mid-volley: the volley must not then pay for or fire that part.
-class BreakerDouble:
+# A double whose fire freezes another part, the way a shot can freeze a part mid-volley: the volley
+# must not then pay for or fire that part.
+class FreezerDouble:
 	extends FireDouble
 
 	var victim: ChPartRuntime = null
 
 	func fire(ctx) -> void:
 		fired += 1
-		victim.broken = true
-
-# A double that subscribes where a real behaviour subscribes (in setup, listener = self) and
-# counts what it still hears. break_part unsubscribes that listener, so the count stays empty.
-class ListenerDouble:
-	extends ContextBehaviour
-
-	# What this listener heard; the test reads it back after the break.
-	var heard: Array[StringName] = []
-
-	func setup(ctx) -> void: _listen(ctx)
-
-	func _listen(ctx) -> void:
-		# A lambda captures locals only, so sink aliases the member array; an Array is a
-		# reference, so the appends land in heard. Same shape as test_part_runtime.gd's _hears.
-		var sink := heard
-		(ctx.bus).subscribe(self, ChEvent.PART_BROKEN, func(event: ChEvent): sink.append(event.type))
+		victim.statuses.stacks[ChStatuses.FREEZE] = 1
 
 # A passive double of the Freeze Charge's shape: it changes a hit travelling from a part near it.
 class ModifierDouble:
@@ -94,8 +73,8 @@ class ModifierDouble:
 # One part def with the numbers a test needs: cost 0 and cooldown 0 is a passive part, which never
 # asks for energy at all. extensions is how many things can bolt onto it, which is what a child
 # mount needs ChPartDef.extension_slots to own.
-func _part(id: StringName, cost: int, cooldown: float, integrity: int, extensions: int,
-	reach := 0.0) -> ChPartDef:
+func _part(id: StringName, cost: int, cooldown: float, extensions: int,
+		reach := 0.0) -> ChPartDef:
 	var def := ChPartDef.new()
 	# The catalog keys on this id, and a layout's part_id looks it back up, so the id is the wire.
 	def.id = id
@@ -105,7 +84,6 @@ func _part(id: StringName, cost: int, cooldown: float, integrity: int, extension
 	# passive (it never fires on a press) and a part with a cooldown is triggered.
 	def.mode = ChPartDef.MODE_COOLDOWN if cooldown > 0.0 else ChPartDef.MODE_PASSIVE
 	def.damage = DAMAGE
-	def.integrity = integrity
 	# A 2x2 footprint keeps sample_rect at 6 cells.
 	def.size = Vector2i(2, 2)
 	# proximity_range is a passive's reach in cells; 0 means it modifies nothing.
@@ -165,13 +143,13 @@ func _typed_path(path) -> Array[int]:
 
 # The defs a rig mounts, keyed by id: from_defs is how a hand-built catalog gets built in code.
 func _catalog(cap: int) -> ChCatalog:
-	# cap is what ChEnergy starts its pool at, so 0 is the starved rig the break test wants.
+	# cap is what ChEnergy starts its pool at, so 0 is a starved rig: ready, unpaid, never fires.
 	var parts: Array[ChPartDef] = [
-		_part(&"strut", 0, 0.0, 100, 2),
-		_part(&"gun", 1, 1.0, 100, 0),
-		_part(&"child", 1, 1.0, 100, 0),
-		_part(&"modifier", 0, 0.0, 100, 0, MODIFIER_RANGE),
-		_part(&"target", 0, 0.0, 10, 0),
+		_part(&"strut", 0, 0.0, 2),
+		_part(&"gun", 1, 1.0, 0),
+		_part(&"child", 1, 1.0, 0),
+		_part(&"modifier", 0, 0.0, 0, MODIFIER_RANGE),
+		_part(&"target", 0, 0.0, 0),
 		_wheel_def(),
 	]
 	return ChCatalog.from_defs(parts, [_body(cap)])
@@ -189,7 +167,7 @@ func _part_of(runtime: ChChariotRuntime, steps: Array[int]) -> ChPartRuntime:
 	return null
 
 # A battle context over `rigs` (index = side), with every mounted behaviour getting the setup
-# call that subscribes it. bus is the battle's one bus, so it is what break_part unsubscribes.
+# call that subscribes it. bus is the battle's one bus.
 func _battle(world: PixelWorld, catalog: ChCatalog, rigs: Array[ChChariotRuntime]) -> ChBattleContext:
 	var ctx := ChBattleContext.new()
 	# A fresh bus per test, so no subscription from one test is still heard in the next.
@@ -236,67 +214,9 @@ func test_ready_part_fires_on_press() -> void:
 	assert_eq(double.fired, 2, "two fires in 2.1 s of ticks")
 	_complete()
 
-# Review Focus 3. The rig's pool cap is 0, so the strut's child is ready but cannot pay its 1
-# energy. Breaking the strut breaks the child too and frees both joints; 60 more pressed ticks
-# of the fight raise nothing and fire nothing, because a broken part is not ready.
-func test_break_cascades_and_broken_parts_stay_quiet() -> void:
-	var world: PixelWorld = await make_world()
-	_ground(world)
-	var catalog := _catalog(0)
-	var layout := _mount([[[0], &"strut"], [[0, 0], &"child"]])
-	var rig: ChChariotRuntime = ChChariotBuilder.build(world, _parent(), layout, catalog, 0, ORIGIN, false)
-	var strut := _part_of(rig, [0])
-	var child := _part_of(rig, [0, 0])
-	# _part_of records and answers null, so a mount that failed says so before the reads below.
-	assert_true(strut != null and child != null, "the strut and its child both mounted")
-	# The builder sets parent/children both ways, which is the tree break_part recurses into.
-	assert_eq(child.parent, strut, "the child hangs off the strut")
-	assert_eq(strut.children.size(), 1, "and the strut carries it")
-	var strut_double := ListenerDouble.new()
-	strut_double.part = strut
-	strut.behaviour = strut_double
-	# The rig's pool starts at cap 0 with 0 regen, so nothing here can pay any cost.
-	var ctx: ChBattleContext = _battle(world, catalog, [rig])
-	var watcher := RefCounted.new()
-	var events: Array[ChEvent] = []
-	var sink := events
-	(ctx.bus).subscribe(watcher, ChEvent.PART_BROKEN, func(event: ChEvent): sink.append(event))
-	for _tick in READY_TICKS:
-		# The child's 1 s cooldown counts down here; past 0 it is ready but cannot pay its 1 energy.
-		# shortcut: the same call runs again after the break below, which is what has to be proven
-		# quiet: a broken part must never fire.
-		ctx.tick(TICK, [0.0], PRESS)
-	assert_true(child.is_ready(), "the child is ready and unpaid")
-	assert_near(child.cooldown_left, 0.0, 0.0001, "it reached ready and stayed there")
-	# The pool cannot pay it: cap 0, 0 regen, and no direction held to spend the drive cost.
-	assert_near(rig.energy.value, 0.0, 0.0001, "the pool is empty")
-	# Review Focus 3: a part breaking mid-fight with a queued child hanging off it.
-	# shortcut: the brief names break_part(part); the ctx argument is provisional, since the steps
-	# it owes need the bus for unsubscribe_all and emit.
-	rig.break_part(strut, ctx)
-	assert_true(strut.broken, "the strut is broken")
-	assert_true(child.broken, "the child broke with it, from the recursion")
-	assert_true(not (child.is_ready()), "a broken child is no longer ready")
-	assert_eq(events.size(), 2, "one PART_BROKEN each for the strut and its child")
-	# The strut's own behaviour unsubscribed before the emit, so it heard neither event.
-	# shortcut: zero rather than one is the ordering's observable, as noted above.
-	assert_eq(strut_double.heard, [], "the broken part's behaviour heard nothing, so it is unsubscribed")
-	for _tick in AFTER_BREAK_TICKS:
-		# shortcut: the world steps too, so the freed joints are processed and the bodies fall.
-		await Engine.get_main_loop().process_frame
-		world.step(1)
-		var fired := ctx.tick(TICK, [0.0], PRESS)
-		assert_eq(fired, [0], "a broken part never fires")
-	assert_true(not is_instance_valid(strut.joint), "the strut's joint is freed")
-	assert_true(not is_instance_valid(child.joint), "and so is the child's, so no joint is orphaned")
-	_complete()
-
 # deal_hit is the single damage entry point: a passive whose def's proximity_range covers the
 # source is asked to change the hit before ChDamage applies it. The double sets multiplier = 2, so
 # an in-range modifier costs the target twice the HP and an out-of-range one costs it once.
-# shortcut: the same hit also wears the part's integrity and breaks it at 0, which is the entry
-# point's other half. ChDamage keeps the multiplier off the wear, so the wear assert reads the
-# unmultiplied half of a 20-damage hit against a 10-integrity target.
 func test_deal_hit_applies_modifiers_in_range() -> void:
 	var world: PixelWorld = await make_world()
 	_ground(world)
@@ -323,8 +243,6 @@ func test_deal_hit_applies_modifiers_in_range() -> void:
 	var hp_before := near.hp
 	ctx_near.deal_hit(near_gun, near_target.body, DAMAGE)
 	assert_eq(near.hp, hp_before - 2 * DAMAGE, "the in-range modifier doubled the HP damage")
-	assert_eq(near_target.integrity, 0, "the part wore the unmultiplied half of the damage")
-	assert_true(near_target.broken, "a part at 0 integrity breaks, which deal_hit owes")
 	# A second rig on the enemy's side, same three parts, its modifier in body slot 3: 30 cells from
 	# the source, outside the 24-cell range, so it is asked nothing and the hit costs 1x damage.
 	var far_layout := _mount([[[0], &"gun"], [[2], &"target"], [[3], &"modifier"]])
@@ -354,7 +272,7 @@ func test_charges_stop_at_zero_never_become_unlimited() -> void:
 	_ground(world)
 	# _part pins def.charges = -1, so this test moves the charge count onto its own def rather than
 	# widening a helper every other test below calls.
-	var limited := _part(&"gun", 1, 1.0, 100, 0)
+	var limited := _part(&"gun", 1, 1.0, 0)
 	limited.charges = 1
 	var catalog := ChCatalog.from_defs([limited], [_body(20)])
 	var layout := _mount([[[0], &"gun"]])
@@ -373,43 +291,6 @@ func test_charges_stop_at_zero_never_become_unlimited() -> void:
 	assert_eq(gun.charges_left, 0, "the counter stopped at the last charge rather than at -1")
 	assert_true(gun.charges_left != -1, "so it never reads as unlimited to Tasks 12-14 or the HUD")
 	_complete()
-
-# Finding 2: break_part leaves the part in chariot.parts with its body still in the world, so the
-# scans that resolve a body by identity used to find a fallen wreck, and deal_hit paid chariot HP
-# and re-wore integrity on it. The part.broken skip in both scans is what makes the comment true.
-func test_hit_on_a_fallen_wreck_pays_nothing() -> void:
-	var world: PixelWorld = await make_world()
-	_ground(world)
-	var catalog := _catalog(20)
-	# A gun plus a 10-integrity target: one 20-damage hit wears the target's 10 integrity (ChDamage
-	# halves the damage for wear) down to 0, which is what makes deal_hit break it.
-	var layout := _mount([[[0], &"gun"], [[1], &"target"]])
-	var rig: ChChariotRuntime = ChChariotBuilder.build(world, _parent(), layout, catalog, 0, ORIGIN, false)
-	var gun := _part_of(rig, [0])
-	var target := _part_of(rig, [1])
-	assert_true(gun != null and target != null, "the gun and the target mounted")
-	var ctx: ChBattleContext = _battle(world, catalog, [rig])
-	var hits: Array[StringName] = []
-	var sink := hits
-	(ctx.bus).subscribe(RefCounted.new(), ChEvent.HIT, func(event: ChEvent): sink.append(event.type))
-	var hp_before := rig.hp
-	ctx.deal_hit(gun, target.body, DAMAGE)
-	assert_eq(rig.hp, hp_before - DAMAGE, "a live part pays the chariot HP")
-	assert_eq(target.integrity, 0, "and wears its 10 integrity to 0")
-	assert_true(target.broken, "which is what deal_hit breaks it with")
-	assert_eq(hits.size(), 1, "the live hit announced one HIT")
-	# The same body, now a wreck hanging off the chariot by nothing: break_part freed the joint (this
-	# part is a body slot, so it never had one) but left the body in the world, so a second hit
-	# arrives at it. It must resolve to nobody and go nowhere.
-	var hp_after_wreck := rig.hp
-	ctx.deal_hit(gun, target.body, DAMAGE)
-	assert_eq(rig.hp, hp_after_wreck, "the wreck paid no HP, so the hit resolved through no chariot")
-	assert_eq(target.integrity, 0, "and wore no integrity again")
-	assert_true(ctx.part_of_body(target.body) == null, "a broken part resolves to no part")
-	assert_true(ctx.chariot_of_body(target.body) == null, "and to no chariot, so deal_hit drops the hit")
-	assert_eq(hits.size(), 1, "so no second HIT was announced for the wreck")
-	_complete()
-
 
 # The balance runner's need: a HIT says which chariot it landed on, so a part that hurts its own
 # hull (Ring of Fire pays its chassis as it grows) is not counted as damage dealt to the enemy.
@@ -432,11 +313,11 @@ func test_hit_names_the_side_it_landed_on() -> void:
 # `pool` energy and 0 regen. Parts hang off one strut with enough extension slots; one wheel on
 # body slot 1 gives the rig a drive cost to pay.
 func _volley_rig(world: PixelWorld, costs: Array, pool: int) -> Array:
-	var defs: Array[ChPartDef] = [_part(&"strut", 0, 0.0, 100, costs.size()), _wheel_def()]
+	var defs: Array[ChPartDef] = [_part(&"strut", 0, 0.0, costs.size()), _wheel_def()]
 	var mounts := [[[0], &"strut"], [[1], &"test_wheel"]]
 	for at in costs.size():
 		var id := StringName("p%d" % at)
-		defs.append(_part(id, costs[at], 1.0, 100, 0))
+		defs.append(_part(id, costs[at], 1.0, 0))
 		mounts.append([[0, at], id])
 	var catalog := ChCatalog.from_defs(defs, [_body(pool)])
 	var rig: ChChariotRuntime = ChChariotBuilder.build(world, _parent(), _mount(mounts), catalog, 0, ORIGIN, false)
@@ -504,13 +385,13 @@ func test_unpaid_part_does_not_fire_later_without_press() -> void:
 	assert_eq((set[2][0] as FireDouble).fired, 0, "the 2-cost part has still not fired")
 	_complete()
 
-func test_press_skips_frozen_broken_and_spent() -> void:
+func test_press_skips_frozen_and_spent() -> void:
 	var world: PixelWorld = await make_world()
 	_ground(world)
 	var set := _volley_rig(world, [1, 1, 1], 10)
 	var rig: ChChariotRuntime = set[0]
 	_part_of(rig, [0, 0]).statuses.stacks[ChStatuses.FREEZE] = 1
-	_part_of(rig, [0, 1]).broken = true
+	_part_of(rig, [0, 1]).charges_left = 0
 	_part_of(rig, [0, 2]).charges_left = 0
 	assert_true(_part_of(rig, [0, 0]).is_frozen(), "the first part is frozen")
 	var fired := (set[1] as ChBattleContext).tick(TICK, [0.0], PRESS)
@@ -542,7 +423,7 @@ func test_drive_is_paid_before_the_volley() -> void:
 	assert_near(rig.energy.value, 0.001, 0.0001, "drive and the 2 took the rest")
 	_complete()
 
-# Task 1: the drive's price is the unbroken wheels' energy_per_second, summed. A broken wheel stops
+# Task 1: the drive's price is the wheels' energy_per_second, summed. A wheel off the list stops
 # costing that same tick, and a chariot with no wheel left pays nothing to "drive".
 func test_drive_cost_is_the_wheels_sum() -> void:
 	var world: PixelWorld = await make_world()
@@ -558,19 +439,20 @@ func test_drive_cost_is_the_wheels_sum() -> void:
 	rig.energy.value = 20.0
 	ctx.tick(TICK, [1.0])
 	assert_near(rig.energy.value, 20.0 - 2.0 * TICK, 0.0001, "a held drive pays 2.0 * delta")
-	rig.break_part(wheels[0], ctx)
-	assert_near(rig.drive_cost(), 1.0, 0.001, "a broken wheel stops costing")
+	# A wheel taken off the rig stops costing at once: wheels() reads chariot.parts.
+	rig.parts.erase(wheels[0])
+	assert_near(rig.drive_cost(), 1.0, 0.001, "a removed wheel stops costing")
 	rig.energy.value = 20.0
 	ctx.tick(TICK, [1.0])
 	assert_near(rig.energy.value, 20.0 - 1.0 * TICK, 0.0001, "and the drive pays the wheel left")
-	rig.break_part(wheels[1], ctx)
-	assert_near(rig.drive_cost(), 0.0, 0.001, "no unbroken wheel costs nothing")
+	rig.parts.erase(wheels[1])
+	assert_near(rig.drive_cost(), 0.0, 0.001, "no wheel costs nothing")
 	rig.energy.value = 20.0
 	var spent := rig.energy.spent
 	var fired := ctx.tick(TICK, [1.0])
 	assert_eq(fired, [0], "nothing fired")
 	# The ruling on "drove": ChEnergy.tick reports whether the drive was paid, and a zero-cost
-	# drive is paid, so drove stays true here. What matters is that the broken wheels charge nothing.
+	# drive is paid, so drove stays true here. What matters is that the absent wheels charge nothing.
 	assert_near(rig.energy.drive_cost, 0.0, 0.0001, "the drive costs nothing to pay")
 	assert_near(rig.energy.value, 20.0, 0.0001, "a held drive with no wheels pays nothing")
 	assert_near(rig.energy.spent, spent, 0.0001, "and spends nothing")
@@ -590,14 +472,14 @@ func test_press_ties_break_on_mount_order() -> void:
 func test_part_taken_out_mid_volley_is_not_paid() -> void:
 	var world: PixelWorld = await make_world()
 	_ground(world)
-	# The 3 fires first and breaks the 1, which was ready when the press began.
+	# The 3 fires first and freezes the 1, which was ready when the press began.
 	var set := _volley_rig(world, [3, 1], 10)
 	var rig: ChChariotRuntime = set[0]
-	var breaker := BreakerDouble.new()
+	var breaker := FreezerDouble.new()
 	breaker.victim = _part_of(rig, [0, 1])
 	_part_of(rig, [0, 0]).behaviour = breaker
 	var fired := (set[1] as ChBattleContext).tick(TICK, [0.0], PRESS)
 	assert_eq(fired, [1], "only the 3 fired")
-	assert_eq((set[2][1] as FireDouble).fired, 0, "the broken 1 did not fire")
+	assert_eq((set[2][1] as FireDouble).fired, 0, "the frozen 1 did not fire")
 	assert_near(rig.energy.value, 7.0, 0.0001, "and was not paid for")
 	_complete()

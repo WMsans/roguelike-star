@@ -11,12 +11,11 @@ class FakeBody:
 	var global_rotation: float = 0.0
 
 
-func _part(side: int, at: Vector2, integrity := 50) -> ChPartRuntime:
+func _part(side: int, at: Vector2) -> ChPartRuntime:
 	var p := ChPartRuntime.new()
 	p.def = ChPartDef.new()
 	p.def.size = Vector2i(2, 2)
 	p.side = side
-	p.integrity = integrity
 	p.body = FakeBody.new()
 	p.body.global_position = at
 	return p
@@ -66,10 +65,8 @@ func test_fire_cells_give_flame_each_second() -> void:
 	assert_eq(p.sample_rect(), Rect2i(97, 97, 6, 6), "a 36-cell rect")
 	assert_eq(world.fill_rect(Rect2i(97, 97, 4, 1), &"fire"), 4, "4 fire cells, under half the rect")
 	_tick(ctx)
-	assert_eq(p.integrity, 50, "the first second gains, it does not burn yet")
 	assert_eq(p.statuses.count(ChStatuses.FLAME), 2, "gained 2, no decay while in the fire")
 	_tick(ctx)
-	assert_eq(p.integrity, 48, "the next second burns the 2")
 	assert_eq(p.statuses.count(ChStatuses.FLAME), 3, "and grows 1 net while in the fire")
 	_complete()
 
@@ -118,14 +115,13 @@ func test_both_sides_gain_after_both_sides_cells() -> void:
 	_complete()
 
 
-func test_flame_wears_integrity_not_hp() -> void:
+func test_flame_on_a_part_burns_the_chariot_hp() -> void:
 	var p := _part(0, Vector2.ZERO)
 	p.statuses.stacks[ChStatuses.FLAME] = 5
 	var c := _chariot(0, Vector2(1000, 1000), [p])
 	var ctx := _ctx([c])
 	_tick(ctx)
-	assert_eq(p.integrity, 45, "integrity down 5")
-	assert_eq(c.hp, 100, "HP unchanged")
+	assert_eq(c.hp, 95, "a part takes no damage of its own, so the chariot pays the 5")
 	assert_eq(p.statuses.count(ChStatuses.FLAME), 4, "Flame decayed")
 	_complete()
 
@@ -148,7 +144,7 @@ func test_acid_eats_block_first() -> void:
 	assert_eq(p.statuses.count(ChStatuses.BLOCK), 0, "Block spent")
 	var block_lost := lost.filter(func(e: ChEvent): return e.data["status"] == ChStatuses.BLOCK)
 	assert_eq(block_lost.size(), 1, "Acid eating the last Block loses it")
-	assert_eq(p.integrity, 49, "integrity down 1")
+	assert_eq(ctx.chariots[0].hp, 99, "the 1 past Block reaches the chariot's HP")
 	_complete()
 
 
@@ -227,7 +223,6 @@ func test_freeze_turns_touching_water_to_ice() -> void:
 func test_block_absorbs_weapon_hit_in_deal_hit() -> void:
 	var gun := _part(0, Vector2.ZERO)
 	var target := _part(1, Vector2(500, 0))
-	target.integrity = 200
 	target.statuses.stacks[ChStatuses.BLOCK] = 40
 	var foe := _chariot(1, Vector2(500, 500), [target], 200)
 	var ctx := _ctx([_chariot(0, Vector2(0, 500), [gun]), foe])
@@ -249,19 +244,6 @@ func test_long_tick_runs_two_status_seconds() -> void:
 	_tick(ctx, 2.5)
 	assert_eq(c.hp, 81, "10 then 9")
 	assert_near(ctx.status_clock, 0.5, 0.0001, "half a second carried")
-	_complete()
-
-
-func test_status_break_mid_second() -> void:
-	var parent := _part(0, Vector2.ZERO, 3)
-	var child := _part(0, Vector2(0, -4))
-	parent.children.append(child)
-	child.parent = parent
-	parent.statuses.stacks[ChStatuses.FLAME] = 5
-	var c := _chariot(0, Vector2(1000, 1000), [parent, child])
-	_tick(_ctx([c]))
-	assert_true(parent.broken and child.broken, "both broke")
-	assert_eq(parent.statuses.count(ChStatuses.FLAME), 5, "no decay on the part that broke")
 	_complete()
 
 

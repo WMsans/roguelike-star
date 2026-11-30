@@ -1,8 +1,8 @@
 extends ChBehaviour
 
 # The Dynamite Toss (C27): a lit stick lobbed under LOB_GRAVITY. On landing it starts a 2 s fuse in
-# the fight's own list, so the blast comes even if the Toss is broken before it goes off (Review
-# Focus 3). The stick's damage is the def's 50, which the row carries.
+# the fight's own list, so the blast comes off the fight's clock. The stick's damage is the def's 50,
+# which the row carries.
 const SPEED := 60.0  # cells per second along the lob's line
 const FUSE_SECONDS := 2.0
 const DIG := 2  # the ground the small blast chews

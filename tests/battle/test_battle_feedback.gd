@@ -247,8 +247,8 @@ func _fight_state(arena: Dictionary) -> Dictionary:
 		for at in rig.parts.size():
 			var part: ChPartRuntime = rig.parts[at]
 			bodies.append(part.body)
-			state["part %d %d" % [side, at]] = [part.integrity, part.cooldown_left,
-				part.charges_left, part.statuses.stacks.duplicate(), part.broken]
+			state["part %d %d" % [side, at]] = [part.cooldown_left,
+				part.charges_left, part.statuses.stacks.duplicate()]
 		for at in bodies.size():
 			var body = bodies[at]
 			state["body %d %d" % [side, at]] = [body.global_transform, body.linear_velocity,
@@ -275,7 +275,6 @@ func test_feedback_writes_no_fight_state() -> void:
 	feedback.on_event(_event(ChEvent.STATUS_GAINED, 0, rocket,
 		{"status": ChStatuses.FREEZE, "amount": 3, "before": 0}))
 	feedback.on_event(_event(ChEvent.STATUS_LOST, 0, rocket, {"status": ChStatuses.FREEZE}))
-	feedback.on_event(_event(ChEvent.PART_BROKEN, 0, rocket))
 	feedback.on_event(_event(ChEvent.ENERGY_GAINED, 0, rocket))
 	# No frame runs between the snapshots: the world is not stepped, so any difference is the
 	# feedback's own write.

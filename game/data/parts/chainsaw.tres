@@ -17,7 +17,6 @@ cooldown = 0.0
 mode = &"melee"
 energy_per_second = 2.0
 damage = 15
-integrity = 60
 proximity_range = 0.0
 reach = 36.0
 mass = 28.0

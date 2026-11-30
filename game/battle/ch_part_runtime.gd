@@ -20,7 +20,6 @@ var benched: bool = false
 var flipped: bool = false  # the slot's left/right flip (ChariotLayout.toggle_flip)
 # Set while a part is fired the other way (U86 Turret Mount): facing() is negated while this is on.
 var reversed: bool = false
-var integrity: int = 0  # wear left; the builder (Task 9) seeds it from def.integrity
 var cooldown_left: float = 0.0  # seconds until ready; 0 means ready
 var tick_left: float = 0.0  # seconds until a continuous part's next tick; 0 swings at once
 var running: bool = false  # whether a continuous part ran on the last tick
@@ -33,7 +32,6 @@ var cooldown: float = 0.0  # seconds the volley resets cooldown_left to after a 
 var bonus_damage: int = 0  # flat damage this part adds to its own hits, for the battle
 var fire_cells_per_hit: int = 0  # fire cells a hit from this part spawns on its target (U30)
 var statuses := ChStatuses.new()  # the nine stacking statuses
-var broken: bool = false  # set by ChChariotRuntime.break_part (Task 10)
 var mass_settled: bool = false  # settle_mass has applied the def's own mass
 # shortcut: body stays loose-typed on purpose; Task 9 is the only caller that hands a real
 # PixelRigidBody, and a : PixelRigidBody annotation rejects the fake bodies the tests use.
@@ -127,17 +125,17 @@ func sample_rect() -> Rect2i:
 		box.size + Vector2i(2 * SAMPLE_MARGIN, 2 * SAMPLE_MARGIN))
 
 
-# A part the held button runs: continuous by mode, with a def, intact and not frozen. This is the
+# A part the held button runs: continuous by mode, with a def and not frozen. This is the
 # continuous step's own gate, as is_ready is the volley's.
 func can_run() -> bool:
-	return def != null and def.is_continuous() and not broken and not is_frozen()
+	return def != null and def.is_continuous() and not is_frozen()
 
 
 func is_ready() -> bool:
-	# A triggered part (mode cooldown) that a press may fire: counted down, intact, not frozen and
-	# with a charge left. charges_left -1 is unlimited, so only 0 means spent. A clock passive
-	# (mode passive, cooldown or not) never joins a volley, so its cooldown never gates anything.
-	return def != null and def.mode == ChPartDef.MODE_COOLDOWN and not broken and cooldown_left <= 0.0 \
+	# A triggered part (mode cooldown) that a press may fire: counted down, not frozen and with a
+	# charge left. charges_left -1 is unlimited, so only 0 means spent. A clock passive (mode passive,
+	# cooldown or not) never joins a volley, so its cooldown never gates anything.
+	return def != null and def.mode == ChPartDef.MODE_COOLDOWN and cooldown_left <= 0.0 \
 		and charges_left != 0 and not is_frozen()
 
 

@@ -27,7 +27,6 @@ var energy_per_second: float = 0.0  # energy a second while a melee/beam part ru
 var wheel_speed: float = 12.0  # rad/s at full drive
 var wheel_friction: float = 1.5  # rubber: the grip the demo car's wheels needed on a sand pile
 var damage: int = 0
-var integrity: int = 100
 var proximity_range: float = 0.0  # cells; 0 = none
 # Cells from the part's own edge along its facing that a weapon brings to bear; 0 = no reach.
 # proximity_range keeps its own meaning: the proximity-chain range.

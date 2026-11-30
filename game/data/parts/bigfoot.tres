@@ -19,7 +19,6 @@ energy_per_second = 2.0
 wheel_speed = 16.0
 wheel_friction = 1.5
 damage = 0
-integrity = 90
 proximity_range = 0.0
 reach = 0.0
 size = Vector2i(16,16)

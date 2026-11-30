@@ -12,7 +12,7 @@ func _lost(ctx: ChBattleContext, event: ChEvent) -> void:
 	if not (holder is ChPartRuntime) or not _neighbours(ctx).has(holder):
 		return
 	var attacker: ChPartRuntime = event.data["attacker"]
-	if attacker == null or attacker.broken or attacker.body == null \
+	if attacker == null or attacker.body == null \
 			or not is_instance_valid(attacker.body):
 		return
 	ctx.deal_hit(part, attacker.body, part.def.damage)

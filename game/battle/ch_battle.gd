@@ -39,7 +39,6 @@ const ZOOM_CLOSEST := 4.5
 const CAMERA_EASE := 0.15  # the share of the remaining gap the camera covers per fight tick
 const READY_GLOW := Color(2.4, 2.0, 0.6)  # above 1 on purpose: the battle's hdr_2d lets an HDR modulate bloom
 const READY_PULSE_HZ := 2.0  # the glow breathes at this rate so it reads as live, not as paint
-const MARKER_Z := 10  # the marker layer's z_index: above every body, which all sit at 0
 # The bright look. The world's light overlay multiplies the whole lit area, sky included, so a full
 # ambient is what stops it greying the pit and the parallax sky behind it; LIGHT_HEADROOM lets fire
 # and lava lift cells above their own colour, which only survives the multiply on an HDR canvas: the
@@ -58,7 +57,6 @@ var camera: Camera2D = null
 var pcam: PhantomCamera2D = null  # the live shot: the host under $Camera drives it from here
 var hud: ChBattleHud = null  # the HUD itself, a Control under the $HUD CanvasLayer
 var badges: Node2D = null  # status stack numbers, in screen pixels on the HUD layer
-var marks: Node2D = null  # the per-part markers, drawn in the world layer
 var feedback: ChBattleFeedback = null  # the bus listener that turns this fight's events into beats
 var outcome := &""  # what this fight decided, once _step names it; "" while neither hull is dead
 var _hdr_before := false  # the viewport's use_hdr_2d before this battle turned it on
@@ -130,14 +128,6 @@ func _build_hud() -> void:
 	backdrop.vignette_alpha = 0.35
 	$HUD.add_child(backdrop)
 	$HUD.add_child(hud)
-	# The marker container is made here and parented in _build_world: it belongs to the world's Node2D
-	# layer, not this CanvasLayer, so the camera's position and zoom are what put the markers on the
-	# parts (a CanvasLayer would draw them at raw arena numbers, on nothing).
-	marks = Node2D.new()
-	# Draw order sorts by z_index before tree order, so the markers need a layer of their own or the
-	# hulls added later would bury them; no body or node under game/ sets z_index, so MARKER_Z clears them.
-	marks.z_index = MARKER_Z
-	marks.draw.connect(_draw_markers)
 	badges = Node2D.new()
 	badges.draw.connect(_draw_badges)
 	$HUD.add_child(badges)
@@ -297,9 +287,6 @@ func _build_world(seed: int) -> bool:
 	world.load_radius = Vector2i(maxi(absi(near_chunk.x), absi(far_chunk.x)),
 		maxi(absi(near_chunk.y), absi(far_chunk.y)))
 	add_child(world)
-	# The markers go under the world, so their arena numbers get the camera's transform like the parts
-	# do; under the HUD CanvasLayer they sat at raw world numbers, on nothing.
-	world.add_child(marks)
 	var frames := 0
 	while not world.is_area_ready(ARENA):
 		frames += 1
@@ -339,10 +326,10 @@ func _step(delta: float) -> void:
 	# the player's, which is the spec's "it pays the same energy rules".
 	if not _alive(player) or not _alive(enemy):
 		# A side whose hull is gone has no position to aim from, no hull to drive and nothing to frame.
-		# Nothing under game/ frees a chassis (break_part leaves a broken part's body in the world),
-		# but the branch's own seam queue_frees one mid-fight, so the per-tick path uses the same
-		# liveness check the rest of the fight uses instead of reading it blind. The frames still run,
-		# so a fight that lost a hull ends on its budget: only HP reaching 0 names a result.
+		# Nothing under game/ frees a chassis, but the branch's own seam queue_frees one mid-fight, so
+		# the per-tick path uses the same liveness check the rest of the fight uses instead of reading
+		# it blind. The frames still run, so a fight that lost a hull ends on its budget: only HP
+		# reaching 0 names a result.
 		return
 	# Half a hull each along the axis the fight lines the two chariots up on: the centre-to-centre gap
 	# that keeps the two boxes apart. ChEnemyAI holds at least this far out, so an enemy whose shortest
@@ -452,9 +439,8 @@ func _player_drive() -> float:
 
 
 func _hud_tick() -> void:
-	# The HUD reads the fight's numbers, then the markers redraw over the parts they mark.
+	# The HUD reads the fight's numbers, then the badges redraw over the parts they mark.
 	hud.show_state(player, enemy, ctx.volley_cost(player))
-	marks.queue_redraw()
 	badges.queue_redraw()
 
 
@@ -537,32 +523,6 @@ static func hull_box(chariot: ChChariotRuntime) -> Rect2:
 	return Rect2(chariot.anchor_world() - size * 0.5, size)
 
 
-func _draw_markers() -> void:
-	# The per-part markers, drawn in the world layer: the mapping to the marker container is read off
-	# both global transforms, so the camera's position and zoom are what land a marker on its part.
-	if marks == null or world == null:
-		return
-	var onto := marks.get_global_transform().affine_inverse() * world.get_global_transform()
-	for rig in [player, enemy]:
-		if rig == null or not _alive(rig):
-			continue
-		for part in rig.parts:
-			if part.def == null:
-				continue
-			if part.body == null or not is_instance_valid(part.body):
-				# A part whose body left the world has no place to mark.
-				continue
-			var size := Vector2(maxi(1, part.def.size.x), maxi(1, part.def.size.y))
-			var at: Vector2 = onto * part.anchor_world()
-			var box := Rect2(at - size * 0.5, size)
-			if not part.broken:
-				continue
-			# An X: the wreck is out of the fight, and its body is still lying in the sand.
-			marks.draw_line(box.position, box.end, Color(1.0, 1.0, 1.0))
-			marks.draw_line(Vector2(box.position.x, box.end.y), Vector2(box.end.x, box.position.y),
-				Color(1.0, 1.0, 1.0))
-
-
 func _draw_badges() -> void:
 	# Stack numbers in screen pixels: each holder's world box goes through the world's canvas transform,
 	# so the pixel font keeps its crisp size at every zoom.
@@ -576,7 +536,7 @@ func _draw_badges() -> void:
 		var hull := hull_box(rig)
 		var top := (t * hull.position).y
 		for part in rig.parts:
-			if part.def == null or part.broken or part.body == null or not is_instance_valid(part.body):
+			if part.def == null or part.body == null or not is_instance_valid(part.body):
 				continue
 			var size := Vector2(maxi(1, part.def.size.x), maxi(1, part.def.size.y))
 			var box := Rect2(t * (part.anchor_world() - size * 0.5), size * k)

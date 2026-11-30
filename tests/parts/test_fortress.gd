@@ -149,10 +149,10 @@ func test_citadel_soaks_with_the_body_block() -> void:
 	var frame := of(ctx, 0, &"reinforced_frame")
 	assert_true(frame != null, "the frame mounted")
 	ctx.give_status(body, ChStatuses.BLOCK, 100)
-	var integrity := frame.integrity
+	var hp := body.hp
 	ctx.deal_hit(of(ctx, 1, WHEEL_ID), frame.body, 30)
 	assert_eq(body.statuses.count(ChStatuses.BLOCK), 70, "the 30 spends the body's Block")
-	assert_eq(frame.integrity, integrity, "and the part takes no wear behind it")
+	assert_eq(body.hp, hp, "and the part takes no damage behind it")
 	_complete()
 
 

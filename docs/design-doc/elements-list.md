@@ -20,8 +20,8 @@ Research: [research/elements/noita-materials.md](research/elements/noita-materia
 
 **Decided**
 - 9 statuses, each strong enough to anchor a build.
-- A status is a stack on one part. On an ordinary part it acts on that part's **integrity**. On
-  the body it acts on chariot **HP**.
+- A status is a stack on one part. A damaging status pays chariot **HP**, whether it sits on a
+  part or on the body: parts take no damage of their own.
 - All effects are statuses. "Speed up 1s" means "gain 1 Speedup".
 - Block only comes from parts, never from the sim.
 - Wet and Oil don't decay. Only reactions use them up.
@@ -30,7 +30,7 @@ Research: [research/elements/noita-materials.md](research/elements/noita-materia
 |---|---|---|
 | **Flame** | Each second, deals damage equal to its stacks. | Loses 1 stack per second. Cancelled by Wet and Freeze. |
 | **Freeze** | While above 0, the part's cooldown is paused and a wheel's motor is locked. | Loses 1 stack per second. Cancelled by Flame. |
-| **Block** | Absorbs damage on this part before integrity (or HP, on the body) takes it. | Doesn't decay. Used up by damage and eaten by Acid. |
+| **Block** | Absorbs damage on this part before HP takes it. | Doesn't decay. Used up by damage and eaten by Acid. |
 | **Acid** | Each second, deals damage equal to its stacks, hitting Block first. | Loses 1 stack per second. Cancelled by Wet. |
 | **Wet** | Nothing alone. Cancels Flame and Acid, doubles Freeze gained, extends Shock. | Doesn't decay. Used up by reactions. |
 | **Oil** | Nothing alone. Makes the part waterproof (it can't gain Wet) and doubles Flame gained. | Doesn't decay. Used up by reactions. |
@@ -49,9 +49,9 @@ So 1 Speedup gives exactly 1 extra second of cooldown, and 1 Slow takes away hal
   - Speedup doubles energy regen and Slow halves it.
   - Flame, Acid and Shock hit HP, and Block protects HP.
 - **Decay ticks:** all statuses tick together once per second, on a shared battle clock.
-- **Damage from statuses** (Flame, Acid, Shock) wears integrity on the part it sits on. It does
-  not also hit HP unless it sits on the body. Weapon hits still lower HP and integrity together,
-  as in `core-mechanics.md` §3.4.
+- **Damage from statuses** (Flame, Acid, Shock) pays chariot HP, whichever part holds them, as a
+  weapon hit does (`core-mechanics.md` §3.4). Acid on an enemy part pays double with the
+  Universal Solvent (R10).
 
 **Open**
 - Stack caps, if any.
@@ -65,7 +65,7 @@ So 1 Speedup gives exactly 1 extra second of cooldown, and 1 Slow takes away hal
 - Wet and Acid cancel one for one.
 - Speedup and Slow cancel one for one.
 - Oil blocks Wet entirely: an oiled part can't gain Wet, so water won't put out an oiled fire.
-- Acid eats Block before it reaches integrity.
+- Acid eats Block before it reaches HP.
 - Shock on a Wet part jumps further.
 
 **Proposed**
@@ -209,8 +209,8 @@ While a part has any stacks of the status, each second it affects the cells next
 - Three sizes: small (gunpowder, per cluster), medium (flammable gas) and large (TNT). Parts can
   also cause explosions of any size.
 - An explosion:
-  - deals damage to parts in its radius, falling off with distance. Hits lower HP and integrity
-    together, like a weapon hit.
+  - deals damage to the chariot whose parts are in its radius, falling off with distance, like a
+    weapon hit.
   - digs terrain up to a hardness set by its size (small 2, medium 4, large 6), never concrete.
   - throws out fire cells.
   - sets off any gunpowder and TNT in its radius, so blasts chain. The per-event chain cap in
@@ -252,7 +252,7 @@ Each event carries its part, position and side.
 These followed from the discussion and have been applied:
 
 - §3.4 says burning deals damage to chariot HP while any part burns. Per §1 here, Flame on a part
-  wears that part's integrity, and only Flame on the body hits HP.
+  pays HP exactly as Flame on the body does.
 - §3.4's freeze, water and burning lines become statuses as described here.
 - §4.2 says parts never change. Parts can scale over a run, Balatro style. The rule is that the
   shop always offers a part in its base state.

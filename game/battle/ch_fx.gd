@@ -13,7 +13,7 @@ class_name ChFx extends Sprite2D
 # vertical so smoke and flame still rise on a left-facing part.
 
 const DIR := "res://textures/fx/"
-const Z := 5  # above every body (z 0), below the part markers (ChBattle.MARKER_Z)
+const Z := 5  # above every body, which all sit at z 0
 # A one-shot's sheet fades in its own frames; a loop has no start or end of its own, so it fades in when it
 # is spawned and out when its owner calls fade_out(), instead of popping on and off the fight.
 const FADE_IN := 0.15  # seconds a looping effect takes to come up to full

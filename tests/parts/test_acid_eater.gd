@@ -114,8 +114,8 @@ func test_sinkhole_flask_30_acid_under_the_enemy() -> void:
 	_complete()
 
 
-# R10: Acid on an enemy part also costs the enemy HP; your own Acid still only wears your part.
-func test_universal_solvent_pays_enemy_acid_as_hp() -> void:
+# R10: Acid on an enemy part pays its chariot's HP double; your own Acid pays the usual rate.
+func test_universal_solvent_doubles_enemy_acid() -> void:
 	var ctx := await duel([[[6], &"universal_solvent"], [[7], &"reinforced_frame"]],
 		[[[7], &"reinforced_frame"]], 60.0)
 	var own := of(ctx, 0, &"reinforced_frame")
@@ -128,8 +128,8 @@ func test_universal_solvent_pays_enemy_acid_as_hp() -> void:
 	ctx.give_status(foe, ChStatuses.ACID, 6)
 	ctx.give_status(own, ChStatuses.ACID, 5)
 	await step(ctx, 1.1)
-	assert_eq(theirs_hp - theirs.hp, 6, "the enemy's 6 Acid also cost 6 HP")
-	assert_eq(mine_hp, mine.hp, "your own Acid does not cost your HP")
+	assert_eq(theirs_hp - theirs.hp, 12, "the enemy's 6 Acid pays its hull double")
+	assert_eq(mine_hp - mine.hp, 5, "your own 5 Acid pays the usual rate")
 	_complete()
 
 

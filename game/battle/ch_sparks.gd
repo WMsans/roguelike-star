@@ -62,8 +62,7 @@ static func discharge(ctx: ChBattleContext, seeds: Array[Vector2i], shock := tru
 			continue
 		holders.append([chariot, chariot])
 		for part in chariot.parts:
-			if not part.broken:
-				holders.append([chariot, part])
+			holders.append([chariot, part])
 	# The queue is the flood's own BFS order, so the first holder reached is the first cell's holder.
 	for at in queue:
 		for pair in holders:

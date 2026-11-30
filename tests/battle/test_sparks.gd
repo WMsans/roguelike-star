@@ -14,12 +14,11 @@ class FakeBody:
 	var global_rotation: float = 0.0
 
 
-func _part(side: int, at: Vector2, integrity := 500) -> ChPartRuntime:
+func _part(side: int, at: Vector2) -> ChPartRuntime:
 	var p := ChPartRuntime.new()
 	p.def = ChPartDef.new()
 	p.def.size = Vector2i(2, 2)
 	p.side = side
-	p.integrity = integrity
 	p.body = FakeBody.new()
 	p.body.global_position = at
 	return p

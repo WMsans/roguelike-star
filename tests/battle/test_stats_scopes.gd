@@ -44,7 +44,6 @@ func _part(id: StringName, cost: int, cooldown: float, mode: StringName,
 	def.cooldown = cooldown
 	def.mode = mode
 	def.damage = 10
-	def.integrity = 100
 	def.size = Vector2i(2, 2)
 	def.charges = -1
 	def.proximity_range = range_
@@ -149,28 +148,6 @@ func test_stat_folds_both_sides_in_mount_order() -> void:
 	var ctx: ChBattleContext = _battle(world, catalog, rigs)
 	# (base + 1) x 2: the add on side 0 runs first, the double on side 1 second.
 	assert_eq(ctx.stat(gun_part, ChBattleContext.STAT_ENERGY_COST, 2.0), 6.0, "the stat folds both sides in mount order")
-	_complete()
-
-func test_broken_part_stops_modifying() -> void:
-	var world: PixelWorld = await make_world()
-	_ground(world)
-	var gun := _part(&"gun", 2, 1.0, ChPartDef.MODE_COOLDOWN)
-	var plus := _part(&"plus", 0, 0.0, ChPartDef.MODE_PASSIVE)
-	var double := _part(&"double", 0, 0.0, ChPartDef.MODE_PASSIVE)
-	var catalog := _catalog([gun, plus, double], _body(PackedVector2Array([Vector2(0, 0), Vector2(6, 0), Vector2(12, 0)])))
-	var player := ChChariotBuilder.build(world, _parent(),
-		_mount([[[0], &"gun"], [[1], &"plus"], [[2], &"double"]]), catalog, 0, ORIGIN, false)
-	var gun_part := _part_of(player, [0])
-	var double_part := _part_of(player, [2])
-	assert_true(gun_part != null and double_part != null, "the gun and its doubler mounted")
-	var plus_part := _part_of(player, [1])
-	_stat_behaviour(plus_part, &"add_cost")
-	_stat_behaviour(double_part, &"double")
-	var rigs: Array[ChChariotRuntime] = [player]
-	var ctx: ChBattleContext = _battle(world, catalog, rigs)
-	assert_eq(ctx.stat(gun_part, ChBattleContext.STAT_ENERGY_COST, 2.0), 6.0, "both modifiers fold while unbroken")
-	double_part.broken = true
-	assert_eq(ctx.stat(gun_part, ChBattleContext.STAT_ENERGY_COST, 2.0), 3.0, "breaking the doubler falls back to base + 1")
 	_complete()
 
 func test_volley_pays_the_modified_cost() -> void:

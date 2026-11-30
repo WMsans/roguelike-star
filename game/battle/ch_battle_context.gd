@@ -5,8 +5,7 @@ class_name ChBattleContext extends RefCounted
 # part or ChDamage by itself:
 # - deal_hit is the single damage entry point. It builds the hit dict, asks every same-side passive
 #   whose def's proximity_range covers the source to change it, then the source's own behaviour,
-#   then applies ChDamage (after the target's Block), emits HIT, and breaks the target part if its
-#   integrity reached 0.
+#   then applies ChDamage (after the target's Block), emits HIT.
 # - tick runs one frame: hazards -> battery leaks -> the status clock (one _status_second per whole STATUS_SECOND)
 #   -> per chariot: cooldowns -> energy.tick (regen, then the drive) -> on a press, the volley
 #   (ready triggered parts paid by volley_priority, then dearest energy_cost, then mount order; each
@@ -39,7 +38,7 @@ var rules: ChFightRules = ChFightRules.new()
 var hazards := ChHazards.new()  # blast ownership lives here, so it is per fight
 var sparks := ChSparks.new()  # the fight's batteries
 # Fuses a part lit (Dynamite Toss): {part, at, left, size, damage, dig}. The list belongs to the fight
-# rather than the part, so a thrower broken mid-fuse still explodes (Review Focus 3).
+# rather than the part, so the fuse runs on the fight's clock.
 var fuses: Array = []
 var status_clock: float = 0.0  # time since the last status second
 var _status_seconds := 0  # status seconds run so far; Oil drips on the even ones
@@ -68,7 +67,7 @@ const STAT_SHOCK_DAMAGE := &"shock_damage"
 const STAT_DECAY_FREEZE := &"decay_freeze"
 const STAT_DECAY_FLAME := &"decay_flame"
 const STAT_SHOCK_HOPS := &"shock_hops"  # how many times a Shock gain jumps on (R07)
-const STAT_ACID_TO_HP := &"acid_to_hp"  # 1 pays Acid on a part to its chariot's HP too (R10)
+const STAT_ACID_TO_HP := &"acid_to_hp"  # multiplier on the Acid a part passes to its chariot's HP (R10)
 const STAT_BLAST_SIZE := &"blast_size"  # steps a blast's size up: small -> medium -> large (R22)
 const STAT_OWN_BLAST_TAKEN := &"own_blast_taken"  # share of a blast the side itself laid that lands (R22)
 const STAT_ENV_BLAST_TAKEN := &"env_blast_taken"  # share of an unowned terrain blast that lands (R22)
@@ -80,13 +79,13 @@ const STAT_BLOOD_PAY := &"blood_pay"  # 1 lets a refused part pay its shortfall 
 static func decay_stat(status: StringName) -> StringName:
 	return StringName("decay_" + status)
 
-# Folds `base` through the modify_stat of every unbroken part on both chariots, side order then
+# Folds `base` through the modify_stat of every part on both chariots, side order then
 # mount order. setup_all read once which behaviours declare a hook; only those are asked.
 func stat(target: Object, stat: StringName, base: float) -> float:
 	var value := base
 	for behaviour in _modifiers:
 		var part: ChPartRuntime = behaviour.part
-		if part == null or part.broken:
+		if part == null:
 			continue
 		value = behaviour.modify_stat(self, target, stat, value)
 	return value
@@ -152,7 +151,7 @@ func range_of(part: ChPartRuntime) -> float:
 		return 0.0
 	return stat(part, STAT_RANGE, part.def.proximity_range)
 
-# True when a and b are on the same side, unbroken, and either within range_of(a) or linked by a
+# True when a and b are on the same side, and either within range_of(a) or linked by a
 # live behaviour's links(a, b).
 func near(a: Object, b: Object) -> bool:
 	if a == null or b == null or a == b:
@@ -160,10 +159,6 @@ func near(a: Object, b: Object) -> bool:
 	var sa: Variant = a.get("side")
 	var sb: Variant = b.get("side")
 	if sa == null or sb == null or sa != sb:
-		return false
-	if a is ChPartRuntime and a.broken:
-		return false
-	if b is ChPartRuntime and b.broken:
 		return false
 	# A benched part has no body and no path, so nothing is ever near it and it is never near
 	# anything: the bench's own effects are the hooks that do not measure reach.
@@ -180,7 +175,7 @@ func near(a: Object, b: Object) -> bool:
 	var chariot := chariots[side] if side >= 0 and side < chariots.size() else null
 	if chariot != null:
 		for p in chariot.parts:
-			if p.broken or p.behaviour == null:
+			if p.behaviour == null:
 				continue
 			if p.behaviour.has_method("links") and p.behaviour.links(self, a, b):
 				return true
@@ -211,10 +206,14 @@ func lose_hp(chariot: ChChariotRuntime, amount: int, cause: StringName, source: 
 	if chariot == null or amount <= 0:
 		return 0
 	var before := chariot.hp
-	# A blow that would end a living chariot asks the would-die hook first. A chariot already at 0 is
-	# not asked again: it is dead, not about to die, so a later hit cannot revive it.
-	if before > 0 and before - amount <= 0 and _prevent_death(chariot):
-		chariot.hp = 1
+	# A blow that would end a living chariot asks the would-die hook first: it answers the HP to
+	# survive at, or 0 for none. A chariot already at 0 is not asked again: it is dead, not about to
+	# die, so a later hit cannot revive it.
+	var saved := 0
+	if before > 0 and before - amount <= 0:
+		saved = _prevent_death(chariot)
+	if saved > 0:
+		chariot.hp = saved
 	else:
 		chariot.hp = maxi(0, chariot.hp - amount)
 	var lost := before - chariot.hp
@@ -231,16 +230,19 @@ func lose_hp(chariot: ChChariotRuntime, amount: int, cause: StringName, source: 
 	return lost
 
 
-# The would-die walk: every unbroken part of the losing chariot in mount order, then its bench (R30),
-# until one answers true. A part with no behaviour is never asked, the same rule deal_hit's hooks follow.
-func _prevent_death(chariot: ChChariotRuntime) -> bool:
+# The would-die walk: every part of the losing chariot in mount order, then its bench (R30), until
+# one answers an HP to survive at. A part with no behaviour is never asked, the same rule deal_hit's
+# hooks follow. The first positive answer saves the chariot: the blow is cancelled.
+func _prevent_death(chariot: ChChariotRuntime) -> int:
 	for part in chariot.parts + chariot.bench:
-		if part == null or part.broken or part.def == null:
+		if part == null or part.def == null:
 			continue
 		var behaviour = part.behaviour
-		if behaviour != null and behaviour.prevent_death(self, chariot):
-			return true
-	return false
+		if behaviour != null:
+			var at: int = behaviour.prevent_death(self, chariot)
+			if at > 0:
+				return at
+	return 0
 
 
 func heal(chariot: ChChariotRuntime, amount: int) -> int:
@@ -268,7 +270,7 @@ func gain_energy(chariot: ChChariotRuntime, amount: float) -> float:
 
 
 func touching(holder: Object) -> Array:
-	# The holder's own chariot's body and unbroken parts whose box, grown by 1 cell, meets the holder's.
+	# The holder's own chariot's body and parts whose box, grown by 1 cell, meets the holder's.
 	var out: Array = []
 	var chariot: ChChariotRuntime = holder if holder is ChChariotRuntime else own(holder)
 	if chariot == null:
@@ -277,7 +279,7 @@ func touching(holder: Object) -> Array:
 	var all: Array = [chariot]
 	all.append_array(chariot.parts)
 	for other in all:
-		if other == holder or (other is ChPartRuntime and other.broken):
+		if other == holder:
 			continue
 		if other.status_box().grow(1.0).intersects(box):
 			out.append(other)
@@ -286,7 +288,7 @@ func touching(holder: Object) -> Array:
 func give_status(target: Object, status: StringName, amount: int, hops := 1, from: Object = null,
 		cause: StringName = &"part") -> int:
 	# Put stacks on a part or a chariot body; answers the stacks added. Shock then jumps half to what touches.
-	if target == null or amount <= 0 or (target is ChPartRuntime and target.broken):
+	if target == null or amount <= 0:
 		return 0
 	amount = _gain_amount(target, status, amount, cause)
 	if amount <= 0:
@@ -323,13 +325,13 @@ func give_status(target: Object, status: StringName, amount: int, hops := 1, fro
 				give_status(other, ChStatuses.SHOCK, half, jumps - 1, target, &"jump")
 	return added
 
-# The gain hook, folded the way stat folds modify_stat: every unbroken part on both chariots, in
+# The gain hook, folded the way stat folds modify_stat: every part on both chariots, in
 # side/mount order. A result of 0 or less adds nothing, so a part can refuse a status outright.
 func _gain_amount(target: Object, status: StringName, amount: int, cause: StringName) -> int:
 	var value := amount
 	for behaviour in _modifiers:
 		var part: ChPartRuntime = behaviour.part
-		if part == null or part.broken:
+		if part == null:
 			continue
 		value = behaviour.modify_gain(self, target, status, value, cause)
 	return value
@@ -512,18 +514,13 @@ func part_of_body(body: Object) -> ChPartRuntime:
 			continue
 		for part in chariot.parts:
 			# A part's body is the PixelRigidBody the builder mounted, so identity is the key.
-			# A broken part is out of the fight, so its body reads as nobody's: break_part leaves the
-			# joint gone but the body still on the ground, so this skip is what makes a later hit on
-			# that wreck resolve null instead of wearing the part again.
-			if part.broken:
-				continue
 			if part.body == body:
 				return part
 	return null
 
 func chariot_of_body(body: Object) -> ChChariotRuntime:
 	# The chariot that owns a body: the chassis or one of its parts. null when nothing owns it,
-	# which is what a body that fell off a broken chariot resolves to, and what a hit on it drops.
+	# which is what a loose body (a prop's, never mounted) resolves to.
 	# shortcut: the same scan as part_of_body, once more per hit, for the same reason.
 	for chariot in chariots:
 		if chariot == null:
@@ -534,14 +531,9 @@ func chariot_of_body(body: Object) -> ChChariotRuntime:
 			return chariot
 		for part in chariot.parts:
 			# The same identity key part_of_body reads, so the two scans cannot disagree about a body.
-			# The same part.broken skip: a fallen wreck resolves through no chariot at all, which is
-			# the condition deal_hit drops the hit on, so a wreck can never pay chariot HP again.
-			if part.broken:
-				continue
 			if part.body == body:
 				return chariot
-	# A body nothing owns is out of the fight: a body that fell off a broken part is still a body,
-	# but no part in the list holds it, so a later hit on it resolves null and deal_hit drops it.
+	# A body nothing owns resolves to no chariot, so deal_hit drops the hit.
 	# shortcut: dropped rather than logged; a fight that wants to see a miss wants an event here.
 	return null
 
@@ -587,10 +579,7 @@ func deal_hit(source: ChPartRuntime, target_body: Object, damage: int, extra := 
 			# The source's own behaviour is asked once below, whatever its range, so the source is
 			# skipped here: a weapon whose def also carries a proximity_range would else be asked
 			# twice for its own hit, doubling its own effect.
-			if other == source or other.broken or other.def == null:
-				# A broken passive is out of the fight, so its effect stops. break_part took the same
-				# part out of the energy queue and off the bus: this is the third place a part could
-				# still act from, and the same one flag (part.broken) closes all three.
+			if other == source or other.def == null:
 				continue
 			# near is the single proximity helper: range through the stat hook, or a links() behaviour.
 			if near(other, source):
@@ -598,7 +587,7 @@ func deal_hit(source: ChPartRuntime, target_body: Object, damage: int, extra := 
 		# The bench's passives are on the hitter's own side but have no position, so they are asked
 		# without a reach test: their own-chariot effects apply (R30).
 		for other in other_chariot.bench:
-			if other == source or other.broken:
+			if other == source:
 				continue
 			_ask_behaviour(other, hit)
 	# The source's own behaviour gets the last word on its own hit: a weapon reads the target off
@@ -609,9 +598,8 @@ func deal_hit(source: ChPartRuntime, target_body: Object, damage: int, extra := 
 	_ask_incoming(target_chariot, hit)
 	var aimed := target_part  # the part the hit was aimed at, before a redirect (R36)
 	target_part = hit["target_part"]
-	# The modifiers had their turn, so ChDamage applies what they left. A part hit wears the part
-	# as well as the chariot, and the multiplier never reaches the wear: that rule is ChDamage's,
-	# pinned by its own tests, so nothing here restates it.
+	# The modifiers had their turn, so ChDamage applies what they left. A part hit pays the chariot's
+	# HP exactly as a hull hit does: the part itself takes no damage, so it never falls off.
 	# The Block that soaks the hit is the holder's: the part struck, the body for a hull hit, or what
 	# an incoming hook named.
 	var holder: Object = hit["block_holder"]
@@ -621,16 +609,10 @@ func deal_hit(source: ChPartRuntime, target_body: Object, damage: int, extra := 
 	var second: Object = target_part if target_part != null and holder != target_part else null
 	var block: int = holder.statuses.count(ChStatuses.BLOCK)
 	var block_second: int = second.statuses.count(ChStatuses.BLOCK) if second != null else 0
-	var result: Dictionary
 	# The applied damage is (damage + bonus) * multiplier: bonus folds in before the multiplier.
 	var applied: int = hit["damage"] + hit["bonus"]
-	if target_part == null:
-		result = ChDamage.hit_body(target_chariot.hp, applied, hit["multiplier"], block + block_second,
-			hit["block_mult"])
-	else:
-		result = ChDamage.hit_part(target_chariot.hp, target_part.integrity,
-			applied, hit["multiplier"], 0.5, block + block_second, hit["block_mult"])
-		target_part.integrity = result["integrity"]
+	var result: Dictionary = ChDamage.hit_body(target_chariot.hp, applied, hit["multiplier"],
+		block + block_second, hit["block_mult"])
 	# Block pays before HP does: the hole in the pool is written first, so a would-die save that adds
 	# Block during lose_hp is not wiped by the pre-hit reading.
 	var soaked: int = mini(block, block + block_second - int(result["block"]))
@@ -657,10 +639,8 @@ func deal_hit(source: ChPartRuntime, target_body: Object, damage: int, extra := 
 	event.data = {"target_part": target_part, "aimed_part": aimed, "hp_damage": damage_out,
 		"target_side": target_chariot.side}
 	bus.emit(event)
-	if target_part != null and target_part.integrity <= 0:
-		target_chariot.break_part(target_part, self)
 	if source.fire_cells_per_hit > 0:
-		# The hit has landed, so a part it just broke still pays out where it stood.
+		# The hit has landed, so the fire pays out where the target stood.
 		var at := target_part.anchor_world() if target_part != null \
 				else ChBattle.hull_box(target_chariot).get_center()
 		spawn(source, &"fire", at, source.fire_cells_per_hit)
@@ -678,10 +658,10 @@ func _ask_behaviour(part: ChPartRuntime, hit: Dictionary) -> void:
 		behaviour.modify_hit(self, hit)
 
 func _ask_incoming(chariot: ChChariotRuntime, hit: Dictionary) -> void:
-	# Every unbroken part of the side being hit, in mount order, so a redirect named by an earlier
-	# part is seen by the later ones and no hit ever asks a broken part. The bench is asked last (R30).
+	# Every part of the side being hit, in mount order, so a redirect named by an earlier part is
+	# seen by the later ones. The bench is asked last (R30).
 	for part in chariot.parts + chariot.bench:
-		if part == null or part.broken or part.def == null:
+		if part == null or part.def == null:
 			continue
 		var behaviour = part.behaviour
 		if behaviour != null:
@@ -718,7 +698,7 @@ func force_fire(part: ChPartRuntime, by: ChPartRuntime, once := false) -> void:
 	# "once" is for a rule that says a weapon is forced at most once per tick (R15): the marker is the
 	# context's, so it holds even when two parts force the same weapon in the same tick.
 	# A passive has no firing to force, so it neither acts nor counts as fired.
-	if part == null or part.broken or part.is_frozen() or part.behaviour == null or part.def == null \
+	if part == null or part.is_frozen() or part.behaviour == null or part.def == null \
 			or part.def.mode == ChPartDef.MODE_PASSIVE:
 		return
 	if once:
@@ -790,12 +770,12 @@ func _try_ram(rammer: ChChariotRuntime, other: ChChariotRuntime) -> void:
 	event.data = {"target_part": _nearest_part(other, at)}
 	bus.emit(event)
 
-# The other side's unbroken part nearest `at`, or null for the hull: the part a ram pays.
+# The other side's part nearest `at`, or null for the hull: the part a ram pays.
 func _nearest_part(chariot: ChChariotRuntime, at: Vector2) -> ChPartRuntime:
 	var best: ChPartRuntime = null
 	var best_at := INF
 	for part in chariot.parts:
-		if part.broken or part.def == null:
+		if part.def == null:
 			continue
 		var near := part.anchor_world().distance_to(at)
 		if near < best_at:
@@ -900,7 +880,7 @@ func _explode_fuse(fuse: Dictionary) -> void:
 
 func _mine_set_off(fuse: Dictionary) -> bool:
 	# True once an enemy part's box comes within `mine` cells of the mine. The layer's side is the
-	# mine's own, read off the part, so a layer broken in the meantime still knows whose it is.
+	# mine's own, read off the part, so the layer still knows whose it is while the fuse runs.
 	var source: ChPartRuntime = fuse["part"]
 	if source == null:
 		return false
@@ -910,8 +890,6 @@ func _mine_set_off(fuse: Dictionary) -> bool:
 		if chariot == null or chariot.side == source.side:
 			continue
 		for part in chariot.parts:
-			if part.broken:
-				continue
 			var box := part.status_box()
 			if at.distance_to(at.clamp(box.position, box.end)) <= reach:
 				return true
@@ -920,26 +898,20 @@ func _mine_set_off(fuse: Dictionary) -> bool:
 func _tick_chariot(chariot: ChChariotRuntime, delta: float, direction: float, pressed: bool,
 		held: bool) -> int:
 	# One frame of one side: cooldowns, the pool's tick, the volley if pressed, the continuous step
-	# the held button drives, process, then the drive. A broken part is skipped for the whole pass: it
-	# is off the bus and out of the joints, so this pass must not fire it or re-process it. One flag,
-	# part.broken, closes both, and the dead joint is never read here at all, which is what Review
-	# Focus 3 asks for.
+	# the held button drives, process, then the drive.
 	chariot.settle_mass()
 	# Per-tick refresh of the fields the volley, the continuous step and the AI read: they come
 	# from the stat hook so a modify_stat behaviour can change cost, rate or cooldown mid-fight.
 	for part in chariot.parts:
-		if part.broken or part.def == null:
+		if part.def == null:
 			continue
 		part.cost = roundi(stat(part, STAT_ENERGY_COST, part.def.energy_cost))
 		part.rate = stat(part, STAT_ENERGY_PER_SECOND, part.def.energy_per_second)
 		part.cooldown = stat(part, STAT_COOLDOWN, part.def.cooldown)
 	for part in chariot.parts:
-		if part.broken:
-			continue
 		# A cooldown only counts down here; whether the part fires is the press's call.
 		part.tick_cooldown(delta, stat(part, STAT_TICK_RATE, part.tick_rate()))
-	# The drive's price is this chariot's unbroken wheels (ChChariotRuntime.drive_cost), so a wheel
-	# that broke this tick stops costing at once.
+	# The drive's price is this chariot's wheels (ChChariotRuntime.drive_cost).
 	chariot.energy.drive_cost = chariot.drive_cost()
 	var result: Dictionary = chariot.energy.tick(delta, direction != 0.0, _regen_mult(chariot))
 	chariot.driving = result["drove"]
@@ -966,7 +938,7 @@ func _tick_chariot(chariot: ChChariotRuntime, delta: float, direction: float, pr
 				return a.cost > b.cost
 			return order[a] < order[b])
 		for part in volley:
-			# A fire earlier in this volley can break or freeze a part that was ready when the press
+			# A fire earlier in this volley can freeze a part that was ready when the press
 			# began, so readiness is read again before paying.
 			if not part.is_ready():
 				continue
@@ -999,18 +971,16 @@ func _tick_chariot(chariot: ChChariotRuntime, delta: float, direction: float, pr
 	_continuous(chariot, delta, held)
 	# The bench's passives keep their own clocks too (R30).
 	for part in chariot.parts + chariot.bench:
-		if part.broken:
-			continue
 		var passive = part.behaviour
 		if passive != null:
 			passive.process(self, delta)
 	if result["drove"]:
 		# The drive was paid, so the motors run: ChChariotRuntime.drive sets a wheel's motor off when
-		# the wheel is broken or frozen, which is §5.7's "a wheel's motor locks".
+		# the wheel is frozen, which is §5.7's "a wheel's motor locks".
 		chariot.drive(direction)
 	else:
 		# The drive was not paid, so the input is ignored: drive(0.0) takes the motors off, which is
-		# the same condition ChChariotRuntime.drive makes for a broken or frozen wheel.
+		# the same condition ChChariotRuntime.drive makes for a frozen wheel.
 		chariot.drive(0.0)
 	return fired_count
 
@@ -1069,7 +1039,7 @@ func _continuous(chariot: ChChariotRuntime, delta: float, held: bool) -> void:
 
 
 func _status_second() -> void:
-	# One status second over a snapshot of every living chariot's body and unbroken parts, in two
+	# One status second over a snapshot of every living chariot's body and parts, in two
 	# passes. A: damage, then cell effects, for every holder. B: gain from the cells touched, then
 	# decay, for every holder, so both sides gain from cells both sides just changed. A material's
 	# status never decays while it is being gained, and a holder that already held it gains 1 less:
@@ -1085,17 +1055,11 @@ func _status_second() -> void:
 			continue
 		holders.append([chariot, chariot])
 		for part in chariot.parts:
-			if not part.broken:
-				holders.append([chariot, part])
+			holders.append([chariot, part])
 	var shock_seeds: Array[Vector2i] = []  # every shocked holder's, for one discharge after pass A
 	for pair in holders:
 		var holder: Object = pair[1]
-		# A part that broke earlier in this second, or in its own damage below, is out of it.
-		if holder is ChPartRuntime and holder.broken:
-			continue
 		_status_damage(pair[0], holder)
-		if holder is ChPartRuntime and holder.broken:
-			continue
 		if world != null:
 			_status_cells(holder, shock_seeds)
 	if not shock_seeds.is_empty():
@@ -1104,8 +1068,6 @@ func _status_second() -> void:
 		ChSparks.discharge(self, shock_seeds, false)
 	for pair in holders:
 		var holder: Object = pair[1]
-		if holder is ChPartRuntime and holder.broken:
-			continue
 		var gains := {}
 		if world != null:
 			var rect: Rect2i = holder.sample_rect()
@@ -1124,33 +1086,25 @@ func _status_second() -> void:
 
 
 func _status_damage(chariot: ChChariotRuntime, holder: Object) -> void:
-	# Flame (scaled by the fire handicap on side 1), Acid past Block, and Shock: integrity on a
-	# part, HP on the body, never both. Flame and Shock go straight past Block. Each of the three is
-	# scaled by its own stat hook, so a part can raise or lower the damage a status does.
+	# Flame (scaled by the fire handicap on side 1), Acid past Block, and Shock cost the chariot's HP,
+	# whether a part or the hull holds them: a part takes no damage of its own. Flame and Shock go
+	# straight past Block. Each of the three is scaled by its own stat hook, so a part can raise or
+	# lower the damage a status does, and Acid on a part also scales by acid_to_hp (R10).
 	var s: ChStatuses = holder.statuses
 	var flame_mult := rules.fire_mult if holder.side == 1 else 1.0
 	var block := s.count(ChStatuses.BLOCK)
 	var flame := roundi(s.count(ChStatuses.FLAME) * flame_mult * stat(holder, STAT_FLAME_DAMAGE, 1.0))
 	var acid := roundi(s.count(ChStatuses.ACID) * stat(holder, STAT_ACID_DAMAGE, 1.0))
 	var shock := roundi(s.count(ChStatuses.SHOCK) * stat(holder, STAT_SHOCK_DAMAGE, 1.0))
-	# The Acid the holder's Block let through is the Acid its integrity wears, and the amount R10
-	# pays to the chariot's HP as well.
+	# The Acid the holder's Block let through is the Acid the chariot pays.
 	var acid_damage := acid - s.absorb(acid)
+	if holder is ChPartRuntime:
+		acid_damage = roundi(acid_damage * stat(holder, STAT_ACID_TO_HP, 1.0))
 	var damage := flame + acid_damage + shock
 	_block_used(holder, block)
 	if damage <= 0:
 		return
-	if holder is ChPartRuntime:
-		var before: int = holder.integrity
-		holder.integrity = maxi(0, holder.integrity - damage)
-		if before > holder.integrity:
-			_emit(ChEvent.INTEGRITY_LOST, holder, {"amount": before - holder.integrity, "cause": &"status"})
-		if acid_damage > 0 and stat(holder, STAT_ACID_TO_HP, 0.0) >= 1.0:
-			lose_hp(chariot, acid_damage, &"status")
-		if holder.integrity <= 0:
-			chariot.break_part(holder, self)
-	else:
-		lose_hp(chariot, damage, &"status")
+	lose_hp(chariot, damage, &"status")
 
 
 func _status_cells(holder: Object, shock_seeds: Array[Vector2i]) -> void:

@@ -12,7 +12,6 @@ const A := Vector2i(240, 100)  # open air, far from both rigs
 func _catalog() -> ChCatalog:
 	var strut := ChPartDef.new()
 	strut.id = &"strut"
-	strut.integrity = 200
 	strut.size = Vector2i(2, 2)
 	strut.charges = -1
 	var body := ChBodyDef.new()
@@ -171,7 +170,7 @@ func test_spent_charge_is_dropped() -> void:
 	_complete()
 
 
-func test_part_blast_wears_enemy_parts_in_radius() -> void:
+func test_part_blast_hits_the_enemy_hull_in_radius() -> void:
 	var f := await _fight(Vector2(120, 140), Vector2(150, 140))
 	var ctx: ChBattleContext = f.ctx
 	var theirs: ChChariotRuntime = ctx.chariots[1]
@@ -189,14 +188,9 @@ func test_part_blast_wears_enemy_parts_in_radius() -> void:
 	var at := Vector2(centre)
 	var dealt := roundi(80 * (1.0 - at.distance_to(at.clamp(box.position, box.end)) / 12.0))
 	assert_true(dealt > 0, "the hull is inside too")
-	var mine_before: Array[int] = []
-	for part in mine.parts:
-		mine_before.append(part.integrity)
 	ctx.explode(mine.parts[0], centre, &"large", 80)
-	assert_eq(near_part.integrity, 200 - roundi(dealt * ChHazards.BLAST_WEAR), "worn by the damage dealt")
-	assert_eq(far_part.integrity, 200, "outside the radius: untouched")
-	for i in mine.parts.size():
-		assert_eq(mine.parts[i].integrity, mine_before[i], "own part %d untouched" % i)
+	assert_eq(theirs.hp, HP - dealt, "the enemy hull pays the blast")
+	assert_eq(mine.hp, HP, "the blaster's own side pays nothing")
 	_complete()
 
 

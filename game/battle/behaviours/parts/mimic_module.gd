@@ -2,7 +2,7 @@ extends ChBehaviour
 
 # The Mimic Module (R37): before any behaviour's setup, it becomes the nearest part ahead of it (the
 # side it faces) within RANGE cells, never a wheel — running the front def's behaviour with the
-# front def's numbers, but keeping its own id, integrity, size, texture, colour and description.
+# front def's numbers, but keeping its own id, size, texture, colour and description.
 # A Mimic whose nearest part ahead is another Mimic, or with nothing that close, stays inert (parts-list §6: two Mimics
 # facing each other do nothing). Its own id is what lets the next Mimic see it as one.
 const ID := &"mimic_module"
@@ -15,7 +15,6 @@ func resolve(ctx: ChBattleContext) -> void:
 		return
 	var copied: ChPartDef = front.def.copy()
 	copied.id = part.def.id
-	copied.integrity = part.def.integrity
 	copied.size = part.def.size
 	copied.texture = part.def.texture
 	copied.color = part.def.color

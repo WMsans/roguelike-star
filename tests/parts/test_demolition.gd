@@ -160,8 +160,8 @@ func test_mine_layer_drops_a_mine_behind_the_hull() -> void:
 	_complete()
 
 
-# U46: the mine belongs to the fight, so a layer broken before it goes off still sets it off.
-func test_mine_outlives_its_layer() -> void:
+# U46: the mine belongs to the fight, so it waits and goes off on its own clock.
+func test_mine_is_laid_and_goes_off_on_its_own_clock() -> void:
 	var ctx := await duel([[[3], &"mine_layer"]], [[[0], &"reinforced_frame"]], 60.0)
 	var layer := of(ctx, 0, &"mine_layer")
 	var target := of(ctx, 1, &"reinforced_frame")
@@ -173,14 +173,12 @@ func test_mine_outlives_its_layer() -> void:
 		_complete()
 		return
 	var mine: Dictionary = ctx.fuses[0]
-	ctx.chariots[0].break_part(layer, ctx)
-	assert_true(layer.broken, "the layer broke")
 	target.body.teleport(mine["at"] + Vector2(2.0, 0.0))
 	var booms := sink(ctx, ChEvent.EXPLOSION)
 	ctx.tick(TICK, [0.0, 0.0], [], [])
-	assert_eq(booms.size(), 1, "the mine still went off")
+	assert_eq(booms.size(), 1, "the mine went off")
 	if booms.size() == 1:
-		assert_eq(booms[0].data["source"], layer, "as the broken layer's blast")
+		assert_eq(booms[0].data["source"], layer, "as the layer's blast")
 		assert_eq(booms[0].side, 0, "and on its side")
 	_complete()
 
@@ -328,20 +326,15 @@ func test_blast_amplifier_one_size_bigger() -> void:
 	_complete()
 
 
-# R22: no HP and no wear from an unowned terrain blast, nor from a blast its own side laid.
+# R22: no HP from an unowned terrain blast, nor from a blast its own side laid.
 func test_amplifier_ignores_terrain_tnt() -> void:
 	var ctx := await duel([[[7], &"blast_amplifier"]], [], 200.0)
 	var mine: ChChariotRuntime = ctx.chariots[0]
 	var foe: ChChariotRuntime = ctx.chariots[1]
 	var before := mine.hp
-	var integrities: Array[int] = []
-	for part in mine.parts:
-		integrities.append(part.integrity)
 	# Terrain TNT the engine set off: nobody owns it.
 	ctx.hazards.apply(ctx, [_blast(Vector2(mine.chassis.global_position))])
 	assert_eq(mine.hp, before, "terrain TNT does nothing to the amplifier's body")
-	for at in mine.parts.size():
-		assert_eq(mine.parts[at].integrity, integrities[at], "part %d untouched" % at)
 	# Its own blast is no different.
 	ctx.hazards.own_charge(Rect2i(Vector2i(mine.chassis.global_position) - Vector2i(20, 10),
 		Vector2i(40, 20)), 0)

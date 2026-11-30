@@ -6,9 +6,9 @@ const BLOCK := 50
 
 var used := false  # the save is once a battle
 
-func prevent_death(ctx: ChBattleContext, chariot: ChChariotRuntime) -> bool:
+func prevent_death(ctx: ChBattleContext, chariot: ChChariotRuntime) -> int:
 	if used:
-		return false
+		return 0
 	used = true
 	ctx.give_status(chariot, ChStatuses.BLOCK, BLOCK)
-	return true
+	return 1

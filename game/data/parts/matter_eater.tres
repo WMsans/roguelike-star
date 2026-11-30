@@ -17,7 +17,6 @@ cooldown = 0.0
 mode = &"beam"
 energy_per_second = 4.0
 damage = 8
-integrity = 50
 proximity_range = 0.0
 reach = 60.0
 size = Vector2i(10,3)

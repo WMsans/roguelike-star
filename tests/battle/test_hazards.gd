@@ -12,7 +12,6 @@ const FAR := Vector2(320, 140)
 func _catalog() -> ChCatalog:
 	var strut := ChPartDef.new()
 	strut.id = &"strut"
-	strut.integrity = 200
 	strut.size = Vector2i(2, 2)
 	strut.charges = -1
 	var body := ChBodyDef.new()
@@ -50,16 +49,9 @@ func test_material_blast_costs_hp_once() -> void:
 	var f := await _fight()
 	var ctx: ChBattleContext = f.ctx
 	var c: ChChariotRuntime = ctx.chariots[0]
-	var before: Array[int] = []
-	for part in c.parts:
-		before.append(part.integrity)
 	var centre := c.chassis.global_position
 	ctx.hazards.apply(ctx, [_blast(centre, 12)])
 	assert_eq(c.hp, HP - TNT)
-	for at in c.parts.size():
-		var part: ChPartRuntime = c.parts[at]
-		var inside := part.anchor_world().distance_to(Vector2(Vector2i(centre))) <= 12.0
-		assert_eq(part.integrity, before[at] - (roundi(TNT * ChHazards.BLAST_WEAR) if inside else 0), "part %d" % at)
 	assert_true(c.parts[0].anchor_world().distance_to(centre) <= 12.0, "at least one part is inside")
 	var mine := 0
 	for e in f.heard:
@@ -104,16 +96,13 @@ func test_one_blast_both_chariots_each_once() -> void:
 	assert_eq(f.heard.size(), 2)
 	_complete()
 
-func test_broken_part_and_freed_chassis_skipped() -> void:
+func test_freed_chassis_skipped() -> void:
 	var f := await _fight()
 	var ctx: ChBattleContext = f.ctx
 	var a: ChChariotRuntime = ctx.chariots[0]
 	var b: ChChariotRuntime = ctx.chariots[1]
-	a.break_part(a.parts[0], ctx)
-	var kept: int = a.parts[0].integrity
 	b.chassis.free()
 	ctx.hazards.apply(ctx, [_blast(a.chassis.global_position, 12)])
-	assert_eq(a.parts[0].integrity, kept, "a broken part is not worn again")
 	assert_eq(f.heard.size(), 1, "only the intact chariot is hit")
 	_complete()
 

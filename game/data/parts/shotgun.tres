@@ -17,7 +17,6 @@ cooldown = 5.0
 mode = &"cooldown"
 energy_per_second = 0.0
 damage = 12
-integrity = 60
 proximity_range = 0.0
 reach = 0.0
 size = Vector2i(10,4)

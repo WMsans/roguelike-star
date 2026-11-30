@@ -6,11 +6,11 @@ extends ChPartTest
 # passives stay synchronous. The stat hooks (U56, R26) need ctx.setup_all(), which caches the
 # modifiers the context folds; duel() calls it.
 
-# The unbroken part mounted at `slot` on `side`, or null. parts[] is in the builder's depth-first
-# order (highest slot first), so tests name the slot rather than the array index.
+# The part mounted at `slot` on `side`, or null. parts[] is in the builder's depth-first order
+# (highest slot first), so tests name the slot rather than the array index.
 func _at(ctx: ChBattleContext, side: int, slot: int) -> ChPartRuntime:
 	for part in ctx.chariots[side].parts:
-		if not part.broken and part.path == [slot]:
+		if part.path == [slot]:
 			return part
 	return null
 

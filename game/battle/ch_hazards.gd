@@ -15,7 +15,6 @@ const SIZES := {
 const MATERIAL_SIZE := {&"gunpowder": &"small", &"flammable_gas": &"medium", &"tnt": &"large"}
 # Smallest to biggest: a blast_size stat steps one place along it, and the last one stays put.
 const SIZE_ORDER: Array[StringName] = [&"small", &"medium", &"large"]
-const BLAST_WEAR := 0.5  # share of the HP damage each part inside the radius loses as integrity
 const BLAST_IMPULSE := 60.0  # per unit of power at the centre, same falloff
 const CHARGE_MARGIN := 4  # cells around an owned charge that still count as it
 const CHAIN_WINDOW := 0.5  # seconds an owned blast's disc hands its owner to the blasts it sets off
@@ -40,7 +39,7 @@ func prune_charges(world: PixelWorld) -> void:
 func explode(ctx: ChBattleContext, source: ChPartRuntime, at: Vector2i, size: StringName, damage: int,
 		dig := -1) -> void:
 	# A part-made blast: dig the world, announce it, own it, then hurt the other side through deal_hit
-	# (the hit dict's "explosion" names the size) and wear its parts in the radius by what was dealt.
+	# (the hit dict's "explosion" names the size).
 	# The source's side may own a bigger blast than the part asked for (R22).
 	size = _stepped(ctx.stat(source, ChBattleContext.STAT_BLAST_SIZE, 0.0), size)
 	var s: Dictionary = SIZES[size]
@@ -56,7 +55,6 @@ func explode(ctx: ChBattleContext, source: ChPartRuntime, at: Vector2i, size: St
 		var dealt := roundi(damage * falloff * _taken(ctx, chariot, source.side))
 		if dealt > 0:
 			ctx.deal_hit(source, chariot.chassis, dealt, {"explosion": size})
-			_wear(ctx, chariot, Vector2(at), s.radius, dealt)
 
 
 func apply(ctx: ChBattleContext, blasts: Array) -> void:
@@ -89,7 +87,7 @@ func apply(ctx: ChBattleContext, blasts: Array) -> void:
 		for chariot in ctx.chariots:
 			var falloff := _push(chariot, centre, radius, blast.power)
 			var damage := roundi(base * falloff * _taken(ctx, chariot, owner))
-			if damage <= 0:  # outside, or the rim of a weak blast rounds to 0: no HP, wear or event
+			if damage <= 0:  # outside, or the rim of a weak blast rounds to 0: no HP, no event
 				continue
 			# The hull's HP goes through the body's Block, as deal_hit's hull hit does, and out
 			# through the one HP-loss path so a blast announces what it cost.
@@ -100,8 +98,6 @@ func apply(ctx: ChBattleContext, blasts: Array) -> void:
 			chariot.statuses.stacks[ChStatuses.BLOCK] = result.block
 			ctx.lose_hp(chariot, chariot.hp - result.hp, &"blast")
 			ctx._block_used(chariot, block)
-			# The body's Block shields the hull, not the parts, so they wear by the blast's damage.
-			_wear(ctx, chariot, centre, radius, damage)
 			var event := ChEvent.new()
 			event.type = ChEvent.HAZARD_HIT
 			event.side = chariot.side
@@ -118,7 +114,7 @@ static func _stepped(steps: float, size: StringName) -> StringName:
 		return size
 	return SIZE_ORDER[clampi(at + roundi(steps), 0, SIZE_ORDER.size() - 1)]
 
-# The share of a blast this chariot's HP and wear pay: its own blast, an unowned terrain one, or the
+# The share of a blast this chariot's HP pays: its own blast, an unowned terrain one, or the
 # other side's, which is neither and pays in full (R22).
 static func _taken(ctx: ChBattleContext, chariot: ChChariotRuntime, owner: int) -> float:
 	if owner < 0:
@@ -126,18 +122,6 @@ static func _taken(ctx: ChBattleContext, chariot: ChChariotRuntime, owner: int) 
 	if chariot.side == owner:
 		return ctx.stat(chariot, ChBattleContext.STAT_OWN_BLAST_TAKEN, 1.0)
 	return 1.0
-
-
-static func _wear(ctx: ChBattleContext, chariot: ChChariotRuntime, centre: Vector2, radius: int,
-		damage: int) -> void:
-	# Every unbroken part whose anchor is inside the radius loses BLAST_WEAR of the damage as integrity.
-	var wear := roundi(damage * BLAST_WEAR)
-	for part in chariot.parts:
-		if part.broken or part.anchor_world().distance_to(centre) > radius:
-			continue
-		part.integrity = maxi(0, part.integrity - wear)
-		if part.integrity <= 0:
-			chariot.break_part(part, ctx)
 
 
 static func _push(chariot: ChChariotRuntime, centre: Vector2, radius: int, power: float) -> float:

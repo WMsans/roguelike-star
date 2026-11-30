@@ -15,7 +15,7 @@ var _frozen: Array[int] = [0, 0]  # holders of this side that froze
 var _hazard_damage: Array[int] = [0, 0]  # HP this side lost to material blasts
 var _killed_by_hazard: Array[bool] = [false, false]
 var _touching := false
-var _parts: Dictionary = {}  # ChPartRuntime -> {firings, hits, damage, ready_ticks, broke_at}
+var _parts: Dictionary = {}  # ChPartRuntime -> {firings, hits, damage, ready_ticks}
 
 
 func bind(battle: ChBattle) -> void:
@@ -52,8 +52,6 @@ func _on_step(ctx: ChBattleContext) -> void:
 			var stats := _part(part)
 			if part.is_ready():
 				stats.ready_ticks += 1
-			if part.broken and stats.broke_at < 0.0:
-				stats.broke_at = ctx.time
 	# A ram is the moment the hulls start touching, so a long shove counts once.
 	var touching := ChBattle.hull_box(ctx.chariots[0]).grow(1.0).intersects(ChBattle.hull_box(ctx.chariots[1]))
 	if touching and not _touching:
@@ -63,7 +61,7 @@ func _on_step(ctx: ChBattleContext) -> void:
 
 func _part(part: ChPartRuntime) -> Dictionary:
 	if not _parts.has(part):
-		_parts[part] = {"firings": 0, "hits": 0, "damage": 0, "ready_ticks": 0, "broke_at": -1.0}
+		_parts[part] = {"firings": 0, "hits": 0, "damage": 0, "ready_ticks": 0}
 	return _parts[part]
 
 
@@ -127,8 +125,7 @@ func fight(seed: int, result: StringName) -> Dictionary:
 				"misses": maxi(0, stats.firings - stats.hits),
 				"damage_dealt": stats.damage, "energy_spent": spent,
 				"damage_per_energy": stats.damage / spent if spent > 0.0 else 0.0,
-				"seconds_ready_unfired": stats.ready_ticks * ChBattle.TICK,
-				"broke_at_seconds": stats.broke_at}
+				"seconds_ready_unfired": stats.ready_ticks * ChBattle.TICK}
 			part_sum += stats.damage
 		sides.append({"hp_left": me.hp, "damage_dealt": dealt, "unattributed_damage": dealt - part_sum,
 			"dps_dealt": dealt / seconds if seconds > 0.0 else 0.0,

@@ -64,19 +64,12 @@ References:
 
 ### 3.4 Physical damage to parts
 
-- Reactions from the sand sim (fire, ice, lava, cutting) physically damage parts, but part damage
-  is not a win condition. A frozen or burned-up wheel, for example, stops the chariot driving
-  while its weapons keep firing.
-- A hit on a part lowers chariot HP by the full damage and also wears down that part. Parts do
-  not act as armour that shields HP.
-  - Each part has its own integrity, separate from chariot HP. At 0 the part breaks: it stops
-    working for the rest of the fight and falls off, along with anything mounted on it.
-- Part damage lasts for one fight only, so every battle starts with the build intact. Lasting
-  damage could be added later as a deliberate mechanic, for example a cursed relic.
+- A hit on a part lowers chariot HP by the full damage. Parts do not act as armour that shields
+  HP, and they take no damage of their own: a part never falls off and the build lasts the fight.
 - Burning, freezing, wetness and the other element effects are statuses: stacking numbers on
-  individual parts. On an ordinary part a status acts on that part's integrity; on the body it
-  acts on chariot HP. See [elements-list.md](elements-list.md).
-  - Flame wears down the part it sits on. Only Flame on the body burns HP.
+  individual parts. On a part or on the body, a status that deals damage pays chariot HP. See
+  [elements-list.md](elements-list.md).
+  - Flame burns HP, whichever part it sits on.
   - Freeze pauses a part's cooldown and locks a wheel's motor. It wears off over time.
   - Water makes parts Wet, which puts out Flame, so driving has a defensive use. Oiled parts
     can't get Wet.
@@ -151,8 +144,8 @@ References:
   identical to one offered in the last. There are no upgrades or levels to buy.
 - Parts the player owns can scale over a run, Balatro style. For example, "gains +5 damage each
   time you sell a part" keeps that gain for the rest of the run.
-- A part's data: rarity, tags (element, kind), energy cost, cooldown, damage, integrity,
-  proximity range, extension slots, charges (for limited-use parts), and its chain hook.
+- A part's data: rarity, tags (element, kind), energy cost, cooldown, damage, proximity range,
+  extension slots, charges (for limited-use parts), and its chain hook.
 - Tags drive shop themes. A fire shop offers parts tagged fire.
 
 ### 4.3 Inventory
@@ -188,8 +181,8 @@ Chains come in two kinds, and the two combine.
   side. Proximity is a filter on who receives an event.
 - Example chain: spawn fire → enemy burns → "caught fire" event → a part gains energy → another
   part fires sooner → more fire.
-- Event types: part fired, hit, caught fire, frozen, thawed, part broken, cells cut, energy
-  gained. Shop events (part sold, part bought, shop entered…) use the same system.
+- Event types: part fired, hit, caught fire, frozen, thawed, cells cut, energy gained.
+  Shop events (part sold, part bought, shop entered…) use the same system.
 - Chains are capped per event, so an infinite loop can't freeze the game.
 
 ## 6. Shop phase

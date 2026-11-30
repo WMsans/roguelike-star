@@ -33,7 +33,6 @@ func test_every_def_on_disk_matches_its_row() -> void:
 		_check_tags(row, def)
 		_check_energy(row, def)
 		_check_mode(row, def)
-		_check_integrity(row, def)
 		_check_range(row, def)
 		_check_ext(row, def)
 		_check_description(row, def)
@@ -64,10 +63,9 @@ func _parse_row(line: String) -> Dictionary:
 		"tags": String(cells[3]).strip_edges(),
 		"en": String(cells[4]).strip_edges(),
 		"cd": String(cells[5]).strip_edges(),
-		"int": String(cells[6]).strip_edges(),
-		"rng": String(cells[7]).strip_edges(),
-		"ext": String(cells[8]).strip_edges(),
-		"effect": String(cells[9]).strip_edges(),
+		"rng": String(cells[6]).strip_edges(),
+		"ext": String(cells[7]).strip_edges(),
+		"effect": String(cells[8]).strip_edges(),
 	}
 
 func _check_rarity(row: Dictionary, def: ChPartDef) -> void:
@@ -128,11 +126,6 @@ func _check_mode(row: Dictionary, def: ChPartDef) -> void:
 		mismatches.append("%s: mode %s, want %s" % [row.get("name"), def.mode, want_mode])
 	if def.cooldown != want_cooldown:
 		mismatches.append("%s: cooldown %s, want %s" % [row.get("name"), def.cooldown, want_cooldown])
-
-func _check_integrity(row: Dictionary, def: ChPartDef) -> void:
-	var want := String(row.get("int")).to_int()
-	if def.integrity != want:
-		mismatches.append("%s: integrity %d, want %d" % [row.get("name"), def.integrity, want])
 
 func _check_range(row: Dictionary, def: ChPartDef) -> void:
 	var rng := String(row.get("rng"))

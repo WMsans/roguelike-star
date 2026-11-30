@@ -69,14 +69,12 @@ func wheels() -> Array[ChPartRuntime]:
 
 
 func airborne() -> bool:
-	# No wheel and not the chassis has a floor contact: the whole rig is in the air. A broken wheel
-	# is out of the fight (its joint is gone and its body lies on the ground), so it cannot ground a
-	# chariot that has left the floor.
+	# No wheel and not the chassis has a floor contact: the whole rig is in the air.
 	if world == null or chassis == null or not is_instance_valid(chassis):
 		return false
 	var bodies: Array = [chassis]
 	for wheel in wheels():
-		if wheel.broken or wheel.body == null or not is_instance_valid(wheel.body):
+		if wheel.body == null or not is_instance_valid(wheel.body):
 			continue
 		bodies.append(wheel.body)
 	for bits in world.body_contacts(bodies):
@@ -86,27 +84,26 @@ func airborne() -> bool:
 
 
 func drive_cost() -> float:
-	# The drive's price per second: the energy_per_second of every unbroken wheel. A frozen wheel
-	# still counts (the spec says unbroken), and a broken one is out of the fight.
+	# The drive's price per second: the energy_per_second of every wheel. A frozen wheel still counts
+	# (the spec says a wheel's motor locks, not that it stops costing).
 	var total := 0.0
 	for part in parts:
-		if part.def != null and part.def.is_wheel() and not part.broken:
+		if part.def != null and part.def.is_wheel():
 			total += part.rate
 	return total
 
 
 func drive(direction: float) -> void:
-	# The demo car's rule: the motor runs while a direction is held. A frozen or broken wheel gets
-	# the motor off with speed 0 (spec 5.7: a wheel's motor locks).
+	# The demo car's rule: the motor runs while a direction is held. A frozen wheel gets the motor
+	# off with speed 0 (spec 5.7: a wheel's motor locks).
 	# A chariot with no wheels has nothing to set, so this does nothing (Review Focus 1).
 	# shortcut: a wheel off the ground still gets its motor set: Box2D spins it and the chariot
 	# stays put, which is the physics' answer rather than an error to paper over here.
 	for wheel in wheels():
-		# Task 10's break_part frees the joint so the wheel falls off: nothing left to drive.
 		var joint = wheel.joint
 		if not is_instance_valid(joint):
 			continue
-		var disabled := wheel.broken or wheel.is_frozen()
+		var disabled := wheel.is_frozen()
 		joint.enable_motor = not disabled and direction != 0.0
 		joint.motor_speed = 0.0 if disabled else direction * wheel.def.wheel_speed
 
@@ -122,7 +119,7 @@ func settle_mass() -> void:
 	# A part's def mass, the same one-shot: a part whose collider is bigger than its weight (the
 	# Chainsaw's long bar) keeps the cart's balance where its old body had it.
 	for part in parts:
-		if part.mass_settled or part.broken or part.def == null or part.def.mass <= 0.0:
+		if part.mass_settled or part.def == null or part.def.mass <= 0.0:
 			continue
 		# A fake body stands in for a PixelRigidBody in tests; it has no mass and no join to wait for.
 		if not part.body is PixelRigidBody or not is_instance_valid(part.body) \
@@ -133,46 +130,3 @@ func settle_mass() -> void:
 
 func is_dead() -> bool:
 	return hp <= 0
-
-func break_part(part: ChPartRuntime, ctx: ChBattleContext) -> void:
-	# A part that broke is disabled for the rest of the fight (§5.2): its joint is removed, so it
-	# falls off into the sand, and everything bolted onto it falls with it.
-	# shortcut: the brief names break_part(part); ctx is provisional, since unsubscribing the part's
-	# behaviour and announcing PART_BROKEN both need the battle's bus, which a chariot does not own.
-	if part == null or part.broken:
-		# An already-broken part answers without announcing itself again, so a later hit on it or a
-		# second path through the tree cannot double the event a listener counts.
-		return
-	part.broken = true
-	var behaviour = part.behaviour
-	if behaviour != null:
-		# The behaviour is the listener it subscribed as, per ChBehaviour.setup's contract, and the
-		# bus never drops a listener by itself, so this is the whole seam that takes it out. It runs
-		# before the emit below, so a broken part hears nothing, even its own PART_BROKEN.
-		ctx.bus.unsubscribe_all(behaviour)
-		# The look goes with the part: a looping fx the behaviour spawned rides the world, so with no
-		# process left to stop it, teardown is what keeps it from playing on the wreck forever.
-		behaviour.teardown()
-	if part.joint != null and is_instance_valid(part.joint):
-		# The joint goes, so the body has nothing holding it and falls. queue_free rather than free,
-		# since a joint is a node in the tree and Godot frees a queued node at the frame's end.
-		# shortcut: that frame boundary is why a test asserting the joint is gone reads it after a
-		# frame, which is how the break test reads the pair after its further ticks.
-		part.joint.queue_free()
-	# The part's own body is left in the world: a broken part falls rather than vanishes, and nothing
-	# in the chariot's parts list carries its joint any more, so a later hit on the fallen body
-	# resolves through no chariot and ChBattleContext.deal_hit drops it.
-	var event := ChEvent.new()
-	event.type = ChEvent.PART_BROKEN
-	event.side = side
-	event.source = part
-	event.position = part.anchor_world()
-	event.data = {"part": part}
-	ctx.bus.emit(event)
-	# Everything bolted onto a broken part breaks with it: the layout is a tree, and a child falls
-	# with its parent, so each one stops being ready, loses its behaviour's listener and loses its
-	# joint through this same step list, one level down.
-	for child in part.children:
-		# The guard above is what keeps a part reached twice from announcing itself twice, so the
-		# recursion needs no visited set of its own.
-		break_part(child, ctx)

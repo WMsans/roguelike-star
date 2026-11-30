@@ -43,16 +43,9 @@ static func _side_means(real: Array[Dictionary], side: int) -> Dictionary:
 	var parts := {}
 	for key in by_key:
 		var list: Array = by_key[key]
-		var part := _means(list, ["part", "path", "broke_at_seconds"])
+		var part := _means(list, ["part", "path"])
 		part.part = list[0].part
 		part.path = list[0].path
-		# When a part breaks is only meaningful over the fights it broke in; how often is its own field.
-		var broke: Array = list.filter(func(p): return p.broke_at_seconds >= 0.0)
-		part.broke_fraction = float(broke.size()) / list.size()
-		var broke_total := 0.0
-		for p in broke:
-			broke_total += p.broke_at_seconds
-		part.broke_at_seconds = broke_total / broke.size() if not broke.is_empty() else -1.0
 		parts[key] = part
 	out.parts = parts
 	return out

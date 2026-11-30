@@ -33,7 +33,6 @@ func _part(side: int, at: Vector2, size := Vector2i(2, 2)) -> ChPartRuntime:
 	p.def = ChPartDef.new()
 	p.def.size = size
 	p.side = side
-	p.integrity = 500
 	p.body = FakeBody.new()
 	p.body.global_position = at
 	return p

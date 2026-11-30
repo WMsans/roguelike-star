@@ -109,7 +109,7 @@ func test_exo_frame_children_get_one_size_more_range() -> void:
 	_complete()
 
 
-# R37: the Mimic Module becomes the part in front of it, with its own id, integrity, size and look.
+# R37: the Mimic Module becomes the part in front of it, with its own id, size and look.
 func test_mimic_module_copies_the_part_in_front() -> void:
 	var ctx := await duel([[[2], &"mimic_module"], [[3], &"chainsaw"]])
 	var mimic := of(ctx, 0, &"mimic_module")
@@ -123,8 +123,6 @@ func test_mimic_module_copies_the_part_in_front() -> void:
 	assert_eq(mimic.def.mode, ChPartDef.MODE_MELEE, "the copied firing mode")
 	assert_eq(mimic.def.energy_per_second, saw.def.energy_per_second, "the copied energy cost")
 	assert_eq(mimic.def.tags, saw.def.tags, "the copied tags")
-	assert_eq(mimic.def.integrity, 50, "its own integrity")
-	assert_eq(mimic.integrity, 50, "the live part keeps its own")
 	assert_eq(mimic.def.size, Vector2i(6, 6), "its own size")
 	assert_true(mimic.behaviour != null and not mimic.behaviour.has_method("resolve"),
 		"a fresh behaviour of the front def's script")

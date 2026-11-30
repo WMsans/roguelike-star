@@ -12,7 +12,7 @@ const ENTRIES := {
 	&"freeze": {"name": "Frozen", "color": Color("#bfe8ff"),
 		"text": "While above 0, a part's cooldown is paused and a wheel locks. Loses 1 stack a second, and Flame cancels it."},
 	&"block": {"name": "Block", "color": Color("#c9ccd4"),
-		"text": "Absorbs weapon hits and Acid before they reach the part (or HP, on the body). Flame and Shock go straight past it. Doesn't wear off."},
+		"text": "Absorbs weapon hits and Acid before they reach you: a part's Block shields the chariot's HP. Flame and Shock go straight past it. Doesn't wear off."},
 	&"acid": {"name": "Acid", "color": Color("#9be04a"),
 		"text": "Each second, deals damage equal to its stacks, hitting Block first. Loses 1 stack a second, and Wet cancels it."},
 	&"wet": {"name": "Wet", "color": Color("#3f7fe0"),
@@ -40,7 +40,7 @@ const ENTRIES := {
 	&"passive": {"name": "Passive", "color": Color("#9aa0aa"),
 		"text": "Works on its own. No press needed."},
 	&"extension": {"name": "Extension slots", "color": Color("#9aa0aa"),
-		"text": "Parts bolted onto this one. They move with it, and fall off if it breaks."},
+		"text": "Parts bolted onto this one. They move with it."},
 }
 
 static var _tag_re := RegEx.create_from_string("\\{([a-z_]+)(?::([^}]*))?\\}")

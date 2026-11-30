@@ -93,27 +93,17 @@ func test_berserker_chip_adds_1_per_2_percent_missing() -> void:
 	_complete()
 
 
-# U81: an own part breaking explodes (medium) where it falls, and its own break counts too.
-func test_last_rites_explodes_when_a_part_breaks() -> void:
-	var ctx := await duel([[[0], &"last_rites"], [[1], &"reinforced_frame"]])
+# U81: the first time the chariot would die, the blow is cancelled and it comes back with half its HP.
+func test_last_rites_revives_the_chariot_once() -> void:
+	var ctx := await duel([[[0], &"last_rites"]], [[[0], &"reinforced_frame"]])
 	var rites := of(ctx, 0, &"last_rites")
-	var neighbour := of(ctx, 0, &"reinforced_frame")
-	assert_true(rites != null and neighbour != null, "the rites and its neighbour mounted")
-	var booms := sink(ctx, ChEvent.EXPLOSION)
-	var at := neighbour.anchor_world()
-	ctx.chariots[0].break_part(neighbour, ctx)
-	assert_eq(booms.size(), 1, "the neighbour's break explodes once")
-	if booms.size() == 1:
-		assert_eq(booms[0].data["size"], &"medium", "a medium blast")
-		assert_eq(booms[0].data["source"], rites, "sourced by the Last Rites")
-		assert_eq(booms[0].position, Vector2(Vector2i(roundi(at.x), roundi(at.y))), "where it falls")
-	# break_part takes the behaviour off the bus before its own PART_BROKEN, so this one is teardown's.
-	at = rites.anchor_world()
-	ctx.chariots[0].break_part(rites, ctx)
-	assert_eq(booms.size(), 2, "its own break explodes as well")
-	if booms.size() == 2:
-		assert_eq(booms[1].data["source"], rites, "sourced by itself")
-		assert_eq(booms[1].position, Vector2(Vector2i(roundi(at.x), roundi(at.y))), "where it falls")
+	var body: ChChariotRuntime = ctx.chariots[0]
+	assert_true(rites != null, "the rites mounted")
+	var revive_at := roundi(body.max_hp * 0.5)
+	ctx.lose_hp(body, body.hp, &"hit")
+	assert_eq(body.hp, revive_at, "the lethal blow is cancelled and the chariot comes back at half HP")
+	ctx.lose_hp(body, body.hp, &"hit")
+	assert_eq(body.hp, 0, "a second lethal blow is not saved")
 	_complete()
 
 

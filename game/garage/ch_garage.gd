@@ -13,8 +13,8 @@ class_name ChGarage extends Control
 # no rule of its own beyond the fit check a lift makes, the one rule that stops a full inventory from
 # losing a branch. drop_part checks the carry before it places, which is the one order that cannot lose
 # a part on a refused place; a mount from the bar takes the copy by index and removes it only after the
-# place landed. The tooltip reads the DEF, never a runtime: no fight has run yet, so cooldown_left,
-# integrity and charges_left do not exist here.
+# place landed. The tooltip reads the DEF, never a runtime: no fight has run yet, so cooldown_left
+# and charges_left do not exist here.
 # Nothing leaves the inventory on a pick: a part in hand is only an id and its index, so a fight asked
 # for or a hold cancelled mid-way can lose nothing (both clear the hold first). A body in hand is not
 # the pit's to swap: the hull answers a drop through hull_at and the click through body_requested, and

@@ -10,7 +10,7 @@ func _absorbed(ctx: ChBattleContext, event: ChEvent) -> void:
 	if holder == null or holder.side != part.side:
 		return
 	var attacker: ChPartRuntime = event.data.get("attacker")
-	if attacker == null or attacker.broken or attacker.body == null \
+	if attacker == null or attacker.body == null \
 			or not is_instance_valid(attacker.body):
 		return
 	ctx.deal_hit(part, attacker.body, int(event.data["amount"]))

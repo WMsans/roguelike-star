@@ -9,7 +9,7 @@ extends ChPartTest
 # The parts whose behaviour is a stat or gain hook (R07, R09, U18) need ctx.setup_all(), which is
 # what caches the modifiers the context folds; duel() calls it.
 
-# Every unbroken part of `side` carrying `id`, in mount order.
+# Every part of `side` carrying `id`, in mount order.
 func _parts_of(ctx: ChBattleContext, side: int, id: StringName) -> Array:
 	var out: Array = []
 	for part in ctx.chariots[side].parts:
@@ -216,8 +216,9 @@ func test_superconductor_doubles_enemy_shock_and_refuses_it_on_own_parts() -> vo
 	ctx.give_status(body, ChStatuses.SHOCK, 3)
 	ctx.give_status(foe, ChStatuses.SHOCK, 3)
 	var hp_before := body.hp
-	var integrity_before := foe.integrity
+	var foe_hp := ctx.chariots[1].hp
 	await step(ctx, 1.1)
 	assert_eq(hp_before - body.hp, 3, "the body's 3 Shock dealt 3")
-	assert_eq(integrity_before - foe.integrity, 6, "and the enemy's 3 Shock dealt 6")
+	# The 3 on the part doubles to 6, and the jump halves (1 each) double too, all onto the hull.
+	assert_eq(foe_hp - ctx.chariots[1].hp, 10, "and the enemy's Shock paid the hull doubled")
 	_complete()

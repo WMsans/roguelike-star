@@ -88,7 +88,6 @@ static func build(world: PixelWorld, parent: Node, layout: ChChariotLayout, cata
 		part_runtime.flipped = node.flipped
 		# The instance's saved state, deep-copied so a battle can never write back into the run.
 		part_runtime.state = node.state.duplicate(true)
-		part_runtime.integrity = def.integrity
 		part_runtime.cooldown_left = def.cooldown
 		part_runtime.charges_left = def.charges
 		# Seeded from the def; ChBattleContext refreshes them from the stat hook every tick.
@@ -133,7 +132,6 @@ static func build(world: PixelWorld, parent: Node, layout: ChChariotLayout, cata
 		benched.benched = true
 		# No path and no body: the two things every scope and body walk measure.
 		benched.state = (entry[&"state"] as Dictionary).duplicate(true)
-		benched.integrity = def.integrity
 		benched.cost = def.energy_cost
 		benched.rate = def.energy_per_second
 		benched.cooldown = def.cooldown
