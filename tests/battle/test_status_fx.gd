@@ -204,4 +204,68 @@ func test_battle_wires_status_fx_without_perturbing_bus_rng() -> void:
 	var sfx := ChStatusFx.new(world, 42)
 	sfx.tick(ChBattle.TICK, [rig])
 	assert_eq(bus.rng.state, state_before, "ChStatusFx never advances ctx.bus.rng")
+	assert_eq(rig.hp, 100, "ChStatusFx never mutates hull hp")
+	assert_eq(rig.statuses.count(ChStatuses.FLAME), 4, "ChStatusFx never mutates hull stacks")
+	assert_eq(rig.parts[0].statuses.count(ChStatuses.ACID), 3, "ChStatusFx never mutates part stacks")
+	_complete()
+
+
+func test_dead_chariot_clears_hull_and_part_overlays_and_stops_emitting() -> void:
+	var world: PixelWorld = await make_world()
+	var rig := _make_test_rig(world, 2)
+	rig.statuses.stacks[ChStatuses.FREEZE] = 3
+	rig.parts[0].statuses.stacks[ChStatuses.BLOCK] = 4
+	rig.parts[1].statuses.stacks[ChStatuses.FLAME] = 5
+	var sfx := ChStatusFx.new(world, 19)
+	sfx.tick(ChBattle.TICK, [rig])
+	var hull_freeze := rig.chassis_visual.get_node("StatusFreeze") as Sprite2D
+	var part_block := rig.parts[0].visual.get_node("StatusBlock") as Sprite2D
+	assert_true(hull_freeze.visible and part_block.visible, "overlays visible while chariot is alive")
+	rig.hp = 0
+	var before := _fx_children(world).size()
+	for _i in 30:
+		sfx.tick(ChBattle.TICK, [rig])
+	assert_true(not hull_freeze.visible, "dead chariot hides hull overlay")
+	assert_true(not part_block.visible, "dead chariot hides unbroken part overlay")
+	assert_near(float((part_block.material as ShaderMaterial).get_shader_parameter(&"amount")), 0.0, 0.0001)
+	assert_eq(_fx_children(world).size(), before, "dead chariot's parts emit zero puffs")
+	_complete()
+
+
+func test_overlays_keep_zero_z_index_and_order_by_child_index() -> void:
+	var world: PixelWorld = await make_world()
+	var rig := _make_test_rig(world, 1)
+	var part := rig.parts[0]
+	# Add Freeze first, then Block, then Wet — child order must still end up Wet < Block < Freeze.
+	part.statuses.stacks[ChStatuses.FREEZE] = 3
+	var sfx := ChStatusFx.new(world, 21)
+	sfx.tick(ChBattle.TICK, [rig])
+	part.statuses.stacks[ChStatuses.BLOCK] = 3
+	part.statuses.stacks[ChStatuses.WET] = 3
+	sfx.tick(ChBattle.TICK, [rig])
+	var wet := part.visual.get_node("StatusWet") as Sprite2D
+	var block := part.visual.get_node("StatusBlock") as Sprite2D
+	var freeze := part.visual.get_node("StatusFreeze") as Sprite2D
+	assert_eq(wet.z_index, 0, "StatusWet stays at z_index 0 so it never bleeds over foreground parts")
+	assert_eq(block.z_index, 0, "StatusBlock stays at z_index 0")
+	assert_eq(freeze.z_index, 0, "StatusFreeze stays at z_index 0")
+	assert_true(wet.get_index() < block.get_index() and block.get_index() < freeze.get_index(),
+		"overlay child order is Wet < Block < Freeze")
+	_complete()
+
+
+func test_pool_saturation_skips_visual_particles() -> void:
+	var world: PixelWorld = await make_world()
+	var cap := world.get_max_particles()
+	var target := int(ceil(cap * ChFeedbackParticles.POOL_SHARE)) + 10
+	while world.get_stats()["particles_visual"] < target:
+		world.spawn_visual_particles(Color.WHITE, Vector2(60, 60), Vector2.ZERO, 64, 0.5, 5.0, 0.0, false)
+	var before_vis: int = world.get_stats()["particles_visual"]
+	var rig := _make_test_rig(world, 1)
+	rig.parts[0].statuses.stacks[ChStatuses.WET] = 5
+	rig.parts[0].statuses.stacks[ChStatuses.FLAME] = 5
+	var sfx := ChStatusFx.new(world, 23)
+	sfx.tick(ChBattle.TICK, [rig])
+	assert_eq(world.get_stats()["particles_visual"], before_vis,
+		"ChStatusFx skips visual particles when pool is past 75% full")
 	_complete()

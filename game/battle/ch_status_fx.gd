@@ -9,18 +9,18 @@ class_name ChStatusFx extends RefCounted
 
 const MAX_PUFFS_PER_TICK := 6
 
+const OVERLAY_ORDER: Array[StringName] = [
+	ChStatuses.WET,
+	ChStatuses.OIL,
+	ChStatuses.BLOCK,
+	ChStatuses.FREEZE,
+]
+
 const OVERLAY_NAMES := {
 	ChStatuses.WET: "StatusWet",
 	ChStatuses.OIL: "StatusOil",
 	ChStatuses.BLOCK: "StatusBlock",
 	ChStatuses.FREEZE: "StatusFreeze",
-}
-
-const OVERLAY_Z := {
-	ChStatuses.WET: 1,
-	ChStatuses.OIL: 1,
-	ChStatuses.BLOCK: 2,
-	ChStatuses.FREEZE: 3,
 }
 
 const OVERLAY_SHADERS := {
@@ -88,11 +88,16 @@ func tick(delta: float, chariots: Array[ChChariotRuntime]) -> void:
 	for rig in chariots:
 		if rig == null:
 			continue
-		var hull_alive := not rig.is_dead() and is_instance_valid(rig.chassis_visual)
-		if hull_alive:
+		var rig_alive := not rig.is_dead() and (rig.chassis == null or is_instance_valid(rig.chassis))
+		if not rig_alive:
+			if is_instance_valid(rig.chassis_visual):
+				_clear_overlays(rig.chassis_visual)
+			for part in rig.parts:
+				if part != null and is_instance_valid(part.visual):
+					_clear_overlays(part.visual)
+			continue
+		if is_instance_valid(rig.chassis_visual):
 			_tick_holder(rig, rig.statuses, rig.chassis_visual, rig.status_box(), delta)
-		elif is_instance_valid(rig.chassis_visual):
-			_clear_overlays(rig.chassis_visual)
 		for part in rig.parts:
 			if part == null:
 				continue
@@ -152,7 +157,7 @@ func _sync_overlays(visual: Node2D, statuses: ChStatuses) -> void:
 	if visual is not Sprite2D:
 		return
 	var base := visual as Sprite2D
-	for status in OVERLAY_NAMES:
+	for status in OVERLAY_ORDER:
 		var node_name: String = OVERLAY_NAMES[status]
 		var stacks := statuses.count(status)
 		var overlay := base.get_node_or_null(node_name) as Sprite2D
@@ -165,7 +170,7 @@ func _sync_overlays(visual: Node2D, statuses: ChStatuses) -> void:
 		if overlay == null:
 			overlay = Sprite2D.new()
 			overlay.name = node_name
-			overlay.z_index = int(OVERLAY_Z[status])
+			overlay.z_index = 0
 			var mat := ShaderMaterial.new()
 			mat.shader = OVERLAY_SHADERS[status]
 			overlay.material = mat
@@ -175,6 +180,7 @@ func _sync_overlays(visual: Node2D, statuses: ChStatuses) -> void:
 		overlay.offset = base.offset
 		overlay.visible = true
 		(overlay.material as ShaderMaterial).set_shader_parameter(&"amount", coating_amount(stacks))
+		base.move_child(overlay, -1)
 
 
 func _clear_overlays(visual: Node2D) -> void:
