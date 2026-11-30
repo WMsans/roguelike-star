@@ -724,3 +724,23 @@ func test_hull_is_a_bodys_drop_zone() -> void:
 	assert_eq(asked.size(), 0, "a click on sand asks for nothing")
 	assert_eq(garage.held_id, &"", "and the body goes back")
 	_complete()
+
+
+func test_melee_handle_sits_on_slot_in_garage() -> void:
+	var catalog := _catalog()
+	var inventory := _inventory([&"chainsaw"])
+	var layout := _layout(&"cutter")
+	var garage: ChGarage = _garage_scene(inventory, layout, catalog)
+	assert_true(garage.drop_part(&"chainsaw", [2]), "the chainsaw mounts in slot 2")
+	var def: ChPartDef = catalog.part(&"chainsaw")
+	var slot_px: Vector2 = garage.screen_of([2])
+	var piece := garage.piece_at(_typed_path([2]))
+	assert_true(piece != null, "the chainsaw piece is in the pit")
+	assert_eq(piece.position, slot_px + def.mount_offset * ChGarage.ZOOM,
+		"unflipped chainsaw sits mount_offset ahead of the slot so its handle is on the slot")
+	garage.right_click_pit(piece.position)
+	garage.refresh()
+	assert_true(layout.get_node(_typed_path([2])).flipped, "right-clicking the blade flips the chainsaw")
+	assert_eq(piece.position, slot_px + Vector2(-def.mount_offset.x, def.mount_offset.y) * ChGarage.ZOOM,
+		"flipped chainsaw mirrors around its handle on the slot")
+	_complete()

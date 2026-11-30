@@ -34,6 +34,10 @@ var reach: float = 0.0
 var charges: int = -1  # -1 = unlimited
 var extension_slots: PackedVector2Array = []  # relative to the part anchor, +x = facing
 var size: Vector2i = Vector2i(1, 1)  # cells
+# Cells from the slot anchor to the part's own centre, along facing (+x = forward, +y = down).
+# ZERO centres the part on the slot; a positive x puts the handle/base on the slot so an elongated
+# melee weapon extends forward out of the slot instead of sticking half behind it.
+var mount_offset: Vector2 = Vector2.ZERO
 # 0 keeps the mass the art's pixels give (area x the material's density). A positive number is the
 # whole body's mass instead, set on the joined body after it enters the world (settle_mass): a part
 # whose collider grew without its weight growing with it, like the Chainsaw's long bar.

@@ -50,7 +50,7 @@ func _reach_box(reach := -1.0) -> Rect2:
 	var half_across := 0.5 * across
 	var span := Vector2(absf(dir.x) * half_along + absf(dir.y) * half_across,
 		absf(dir.y) * half_along + absf(dir.x) * half_across)
-	var at := part.anchor_world() + dir * 0.5 * (half_front - half_back)
+	var at := part.center_world() + dir * 0.5 * (half_front - half_back)
 	return Rect2(at - span, span * 2)
 
 # The live bodies in the fight, as [chariot, body, box] entries: each chariot's chassis plus its
@@ -79,7 +79,7 @@ func _bodies(ctx: ChBattleContext) -> Array:
 # The nearest enemy body whose box overlaps the reach box, as its body rather than a part: deal_hit
 # resolves a body to a part hit or a chassis hit, which is ChDamage's own split.
 func _nearest_enemy_body(ctx: ChBattleContext, box: Rect2) -> Object:
-	var at := part.anchor_world()
+	var at := part.center_world()
 	var best: Object = null
 	var best_at := INF
 	for entry in _bodies(ctx):
@@ -133,7 +133,7 @@ func _launch(ctx: ChBattleContext, dir: Vector2, speed: float, gravity: float,
 func _nose(dir: Vector2) -> Vector2:
 	var size := Vector2(maxi(1, part.def.size.x), maxi(1, part.def.size.y))
 	var along := absf(dir.x) * size.x + absf(dir.y) * size.y
-	return part.anchor_world() + dir * (0.5 * along + 0.5)
+	return part.center_world() + dir * (0.5 * along + 0.5)
 
 # The enemy body a beam reaches: the nearest one in the reach box.
 func _beam_target(ctx: ChBattleContext) -> Object:

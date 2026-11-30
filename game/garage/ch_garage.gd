@@ -296,11 +296,20 @@ func screen_of(path) -> Vector2:
 	return CHARIOT_AT + layout.cells_of(_typed(path), catalog) * ZOOM
 
 
-func _box_at(at: Vector2, def: ChPartDef) -> Rect2:
-	# The drawn box of a part: the def's size in cells at ZOOM, centred on its anchor, which is
-	# the same reading ChBattle's markers take (def.size is cells, 1:1 with the grid).
+func _part_center(slot_px: Vector2, def: ChPartDef, flipped := false) -> Vector2:
+	# Where the part's centre sits in garage pixels: shifted forward from the slot anchor by
+	# mount_offset so a handle-mounted weapon has its handle on the slot.
+	var off := def.mount_offset
+	if flipped:
+		off.x = -off.x
+	return slot_px + off * ZOOM
+
+
+func _box_at(at: Vector2, def: ChPartDef, flipped := false) -> Rect2:
+	# The drawn box of a part: the def's size in cells at ZOOM, centred on its body centre, which is
+	# the same reading ChBattle's bodies take (def.size is cells, 1:1 with the grid).
 	var size := Vector2(maxi(1, def.size.x), maxi(1, def.size.y)) * ZOOM
-	return Rect2(at - size * 0.5, size)
+	return Rect2(_part_center(at, def, flipped) - size * 0.5, size)
 
 
 func _free_slots() -> Array:
@@ -375,10 +384,11 @@ func _hover_at(pointer: Vector2) -> Array[int]:
 		return best
 	for path in layout.all_paths():
 		var typed_path: Array[int] = _typed(path)
-		var def: ChPartDef = catalog.part(layout.get_node(typed_path).part_id)
+		var node: ChSlotNode = layout.get_node(typed_path)
+		var def: ChPartDef = catalog.part(node.part_id)
 		if def == null:
 			continue
-		if not _box_at(screen_of(typed_path), def).has_point(pointer):
+		if not _box_at(screen_of(typed_path), def, node.flipped).has_point(pointer):
 			continue
 		if typed_path.size() - 1 > best_depth:
 			best_depth = typed_path.size() - 1
@@ -411,7 +421,9 @@ func _refresh_tooltip() -> void:
 		if def == null:
 			tooltip.hide_tooltip()
 		else:
-			tooltip.show_part(def, _box_at(screen_of(hover_path), def), ChPartTooltip.Side.RIGHT, bounds)
+			var hovered: ChSlotNode = layout.get_node(hover_path)
+			var flipped := hovered.flipped if hovered != null else false
+			tooltip.show_part(def, _box_at(screen_of(hover_path), def, flipped), ChPartTooltip.Side.RIGHT, bounds)
 
 
 func _hovered_def() -> ChPartDef:
@@ -574,7 +586,7 @@ func _draw_drag() -> void:
 	var node: ChSlotNode = layout.get_node(_drag_path)
 	var def: ChPartDef = catalog.part(node.part_id) if node != null else null
 	if def != null:
-		ChPartCard.paint(_drag_layer, _drag_at, def, ZOOM, node.flipped)
+		ChPartCard.paint(_drag_layer, _part_center(_drag_at, def, node.flipped), def, ZOOM, node.flipped)
 
 
 func _build_pit_nodes() -> void:
@@ -649,7 +661,7 @@ func _sync_pit() -> void:
 			continue
 		var key := str(typed_path)
 		live[key] = true
-		var box := _box_at(screen_of(typed_path), def)
+		var box := _box_at(screen_of(typed_path), def, node.flipped)
 		var piece: ChPitPiece = _pieces.get(key)
 		if piece != null and piece.part_def != null and piece.part_def.id == node.part_id:
 			# The slot can move under a part - a body swap reseats it, a flip moves what hangs off
@@ -710,7 +722,7 @@ func _draw_hover() -> void:
 		# The brief's proximity outline: the def's range in cells, scaled onto the chariot.
 		_hover.draw_circle(centre, hdef.proximity_range * ZOOM,
 			Color(HOVER_COLOR.r, HOVER_COLOR.g, HOVER_COLOR.b, 0.12), true)
-	_hover.draw_rect(_box_at(centre, hdef), HOVER_COLOR, true)
+	_hover.draw_rect(_box_at(centre, hdef, hovered.flipped), HOVER_COLOR, true)
 
 
 func _dashed_rect(canvas: CanvasItem, rect: Rect2, color: Color) -> void:
@@ -744,7 +756,7 @@ func _draw_held() -> void:
 	var at := _held_layer.get_local_mouse_position()
 	var def: ChPartDef = catalog.part(held_id)
 	if def != null:
-		ChPartCard.paint(_held_layer, at, def, ZOOM)
+		ChPartCard.paint(_held_layer, _part_center(at, def), def, ZOOM)
 		return
 	var body: ChBodyDef = catalog.body(held_id)
 	if body != null:

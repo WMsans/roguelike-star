@@ -64,8 +64,9 @@ static func build(world: PixelWorld, parent: Node, layout: ChChariotLayout, cata
 		var at := origin + anchor
 		var wheel := def.is_wheel()
 		# A wheel is a disc so Box2D joins a circle it can roll; everything else is a box hull.
-		# The art faces +x, so it mirrors when the part's facing and the build's mirror disagree.
-		var texture := ChTextures.art(def.texture, node.flipped != mirror_x) if def.texture != null \
+		# The art faces +x, and node.flipped is already the part's world facing (mirrored() inverted it
+		# for an enemy build), so flipping on node.flipped keeps art, offset and facing() aligned.
+		var texture := ChTextures.art(def.texture, node.flipped) if def.texture != null \
 				else ChTextures.disc(def.size.x, def.color) if wheel else ChTextures.box(def.size.x, def.size.y, def.color)
 		# Every textured part but the wheel (outlined inside its disc) has a transparent background and no
 		# outline of its own: it collides as its full box and is seen with a navy rim outside its shape.
@@ -73,7 +74,10 @@ static func build(world: PixelWorld, parent: Node, layout: ChChariotLayout, cata
 		var look := ChTextures.ringed(texture.get_image()) if hand else texture
 		if hand:
 			texture = ChTextures.solid(texture.get_image())
-		var body := _body(parent, world, texture, _material(def.material), def.size, at, PixelRigidBody.SHAPE_CIRCLE if wheel else PixelRigidBody.SHAPE_HULL, group)
+		# Elongated weapons place their handle on the slot (`at`) while their body centre sits
+		# mount_offset ahead along their facing; the joint still pins at `at`.
+		var body_offset := Vector2(-def.mount_offset.x if node.flipped else def.mount_offset.x, def.mount_offset.y)
+		var body := _body(parent, world, texture, _material(def.material), def.size, at + body_offset, PixelRigidBody.SHAPE_CIRCLE if wheel else PixelRigidBody.SHAPE_HULL, group)
 		(visual_of(body) as Sprite2D).texture = look
 		if wheel:
 			body.friction = def.wheel_friction

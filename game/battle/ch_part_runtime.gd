@@ -48,17 +48,30 @@ var last_anchor: Vector2 = Vector2.ZERO
 var last_facing: float = 0.0
 
 
+func center_world() -> Vector2:
+	# The centre of the part's physical body and sprite in world cells. Equal to anchor_world() when
+	# mount_offset is ZERO; shifted forward along facing for handle-mounted melee weapons.
+	if body != null and is_instance_valid(body):
+		last_anchor = Vector2(body.global_position.x, body.global_position.y)
+	return last_anchor
+
+
 func anchor_world() -> Vector2:
-	# The part's own world position. ChEventBus's proximity filter measures from here.
+	# The part's own slot/mount world position. ChEventBus's proximity filter and neighbour scopes
+	# measure from here, so an elongated weapon's handle stays at its slot for synergy range.
 	# A part always has a body while it is in the fight: the builder (Task 9) mounts the
 	# PixelRigidBody before anything samples or emits. The body goes away only when the chariot's
 	# nodes leave the tree (a battle freed mid-loop, a teardown) while a listener still holds this
 	# RefCounted, and then `body` is a freed object: reading it is the crash, not a null check.
 	# The last position read is kept for exactly that case, so a stray listener measures from where
 	# the part last stood instead of reading a dead object.
+	var centre := center_world()
+	if def == null or def.mount_offset == Vector2.ZERO:
+		return centre
 	if body != null and is_instance_valid(body):
-		last_anchor = Vector2(body.global_position.x, body.global_position.y)
-	return last_anchor
+		last_facing = body.global_rotation
+	var local_off := Vector2(-def.mount_offset.x if flipped else def.mount_offset.x, def.mount_offset.y)
+	return centre - local_off.rotated(last_facing)
 
 
 func facing() -> Vector2:
@@ -73,9 +86,9 @@ func facing() -> Vector2:
 
 
 func status_box() -> Rect2:
-	# def.size cells centred on the anchor: the same box as ChBehaviour._part_box.
+	# def.size cells centred on the body: the same box as ChBehaviour._part_box.
 	var size := Vector2(maxi(1, def.size.x), maxi(1, def.size.y)) if def != null else Vector2.ONE
-	return Rect2(anchor_world() - size * 0.5, size)
+	return Rect2(center_world() - size * 0.5, size)
 
 
 func is_frozen() -> bool:
@@ -103,7 +116,7 @@ func sample_rect() -> Rect2i:
 	# shortcut: the footprint is that def.size box, not the shape a stamped body actually joins: PixelRigidBody
 	# binds no bounds getter, so a texture-stamped body (SHAPE_HULL/SHAPE_BOXES in Task 9) samples its
 	# def.size AABB rather than the hull its pixels make.
-	var anchor := anchor_world()
+	var anchor := center_world()
 	var size := Vector2.ONE
 	if def != null:
 		# def.size is in cells; a 0-wide def would give an empty box, so clamp at one cell.

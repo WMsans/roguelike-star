@@ -16,7 +16,7 @@ const COAST_SECONDS := 0.5
 
 # How far behind the hull's nose a part's leading edge sits: the cells of its reach the hull hides.
 static func front_gap(part: ChPartRuntime, hull_x: float, half_width: float) -> float:
-	var along := (part.anchor_world().x - hull_x) * part.facing().x
+	var along := (part.center_world().x - hull_x) * part.facing().x
 	return maxf(0.0, half_width - along - 0.5 * part.def.size.x)
 
 static func reach(chariot: ChChariotRuntime, hull_x := NAN, half_width := 0.0) -> float:
@@ -113,7 +113,7 @@ static func should_press(chariot: ChChariotRuntime, target_x: float, target_half
 		var range_cells := part.def.reach
 		# Measure from the part's edge (anchor + facing x half its length) and count only targets
 		# on the facing side, as ChBehaviour._reach_box does.
-		var edge := part.anchor_world() + part.facing() * (0.5 * part.def.size.x)
+		var edge := part.center_world() + part.facing() * (0.5 * part.def.size.x)
 		var along := (target_x - edge.x) * part.facing().x
 		if range_cells > 0.0:
 			in_reach = in_reach or (along >= 0.0 and along <= range_cells + target_half)
@@ -140,7 +140,7 @@ static func should_hold(chariot: ChChariotRuntime, target_x: float, target_half:
 	for part in chariot.parts:
 		if not part.can_run():
 			continue
-		var edge := part.anchor_world() + part.facing() * (0.5 * part.def.size.x)
+		var edge := part.center_world() + part.facing() * (0.5 * part.def.size.x)
 		var along := (target_x - edge.x) * part.facing().x
 		if along >= 0.0 and along <= part.def.reach + target_half:
 			in_reach = true

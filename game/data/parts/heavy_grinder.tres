@@ -20,5 +20,6 @@ damage = 20
 proximity_range = 0.0
 reach = 24.0
 size = Vector2i(10,4)
+mount_offset = Vector2(3, 0)
 color = Color(0.5,0.52,0.56, 1)
 texture = ExtResource("tex_sprite")

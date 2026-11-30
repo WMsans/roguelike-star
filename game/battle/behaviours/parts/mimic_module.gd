@@ -16,6 +16,7 @@ func resolve(ctx: ChBattleContext) -> void:
 	var copied: ChPartDef = front.def.copy()
 	copied.id = part.def.id
 	copied.size = part.def.size
+	copied.mount_offset = part.def.mount_offset
 	copied.texture = part.def.texture
 	copied.color = part.def.color
 	copied.description = part.def.description

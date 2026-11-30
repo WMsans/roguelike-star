@@ -18,7 +18,7 @@ const STRUT_MOUNTS: Array = [
 	[[0], &"roller"], [[1], &"roller"], [[2], &"strut"],
 	[[2, 0], &"chainsaw"], [[2, 1], &"flamethrower"]]
 const STRUT_HINGED: Array = [[2], [2, 0], [2, 1]]  # that build's parts, the wheels excepted
-const DRIFT_SPLIT := 1.0  # cells off the layout anchor: a grouped rig's parts sit inside it, a group-0 rig's outside
+const DRIFT_SPLIT := 1.5  # cells off the layout anchor: a grouped rig's parts sit inside it, a group-0 rig's outside
 
 
 func _ground(world: PixelWorld) -> void:
@@ -303,7 +303,7 @@ func _hinged_drift(runtime: ChChariotRuntime, layout: ChChariotLayout, catalog: 
 		assert_true(part != null, "the part at %s mounted" % [steps])
 		if part == null:
 			continue
-		drift.append([steps, part.body.global_position.distance_to(
+		drift.append([steps, part.anchor_world().distance_to(
 			runtime.chassis.global_position + layout.anchor_of(steps, catalog))])
 	return drift
 
@@ -393,8 +393,12 @@ func test_mirror_x_flips_anchor() -> void:
 	var layout := _mount(&"corsair", [[[1], &"ice_pick"]])
 	var runtime: ChChariotRuntime = ChChariotBuilder.build(world, _parent(), layout, ChCatalog.load_default(), 1, ORIGIN, true)
 	var part := _part_of(runtime, [1])
-	# Read before any physics tick: the builder put the body where the layout said it sits.
-	assert_eq(part.body.global_position, Vector2(ORIGIN.x - 21, ORIGIN.y + 5), "mirrored to origin.x - 21")
+	# Read before any physics tick: the builder pinned the handle at the mirrored slot anchor and
+	# shifted the body centre forward along its facing by mount_offset.
+	assert_eq(part.joint.global_position, Vector2(ORIGIN.x - 21, ORIGIN.y + 5), "joint mirrored to origin.x - 21")
+	assert_eq(part.anchor_world(), Vector2(ORIGIN.x - 21, ORIGIN.y + 5), "anchor mirrored to origin.x - 21")
+	assert_eq(part.body.global_position, Vector2(ORIGIN.x - 21 + part.def.mount_offset.x, ORIGIN.y + 5),
+		"body centre offset along facing from the mirrored slot")
 	world.free()
 	_complete()
 
@@ -651,5 +655,39 @@ func test_body_physics_applied() -> void:
 	assert_near(plain.chassis.friction, engine.friction, 0.001, "default friction is the engine's")
 	assert_near(plain.chassis.restitution, engine.restitution, 0.001, "default restitution is the engine's")
 	engine.free()
+	world.free()
+	_complete()
+
+
+func test_melee_handle_sits_on_slot_and_extends_reach() -> void:
+	# Elongated melee weapons put their handle on the slot anchor so the blade extends forward past
+	# the slot instead of sticking half behind it, extending the reach box by mount_offset.
+	var world: PixelWorld = await make_world()
+	_ground(world)
+	var catalog := ChCatalog.load_default()
+	var layout := _mount(&"cutter", [[[2], &"chainsaw"]])
+	var slot_at := ORIGIN + layout.anchor_of([2], catalog)
+	var player: ChChariotRuntime = ChChariotBuilder.build(world, _parent(), layout, catalog, 0, ORIGIN, false)
+	var saw := _part_of(player, [2])
+	assert_true(saw != null, "the chainsaw mounted")
+	assert_true(saw.def.mount_offset.x > 0.0, "chainsaw carries a positive forward mount_offset")
+	assert_eq(saw.joint.global_position, slot_at, "the hinge pins the handle to the slot")
+	assert_eq(saw.anchor_world(), slot_at, "anchor_world stays at the slot for proximity")
+	assert_eq(saw.center_world(), slot_at + saw.def.mount_offset, "body centre sits mount_offset ahead of the slot")
+	var box: Rect2 = saw.behaviour._reach_box()
+	var expected_tip := slot_at.x + saw.def.mount_offset.x + saw.def.size.x * 0.5 + 0.5 + saw.def.reach
+	assert_near(box.end.x, expected_tip, 0.01, "reach box extends from the forward-shifted blade tip")
+	# Mirrored enemy build: handle sits on the mirrored slot and blade extends left toward the player.
+	var enemy_origin := ORIGIN + Vector2(200, 0)
+	var enemy_slot := enemy_origin + Vector2(-layout.anchor_of([2], catalog).x, layout.anchor_of([2], catalog).y)
+	var enemy: ChChariotRuntime = ChChariotBuilder.build(world, _parent(), layout.mirrored(), catalog, 1, enemy_origin, true)
+	var foe_saw := _part_of(enemy, [2])
+	assert_eq(foe_saw.joint.global_position, enemy_slot, "enemy hinge pins handle to mirrored slot")
+	assert_eq(foe_saw.anchor_world(), enemy_slot, "enemy anchor_world stays at mirrored slot")
+	assert_eq(foe_saw.center_world(), enemy_slot - Vector2(foe_saw.def.mount_offset.x, -foe_saw.def.mount_offset.y),
+		"enemy body centre extends left toward the player")
+	var foe_box: Rect2 = foe_saw.behaviour._reach_box()
+	var expected_foe_tip := enemy_slot.x - foe_saw.def.mount_offset.x - foe_saw.def.size.x * 0.5 - 0.5 - foe_saw.def.reach
+	assert_near(foe_box.position.x, expected_foe_tip, 0.01, "enemy reach box extends left from its shifted blade tip")
 	world.free()
 	_complete()
