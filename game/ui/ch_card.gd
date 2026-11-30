@@ -9,6 +9,7 @@ class_name ChCard extends Control
 
 signal clicked
 signal drag_started
+signal drag_moved(at: Vector2)
 signal dropped(at: Vector2)
 signal hover_changed(entered: bool)
 
@@ -35,6 +36,12 @@ var offset := Vector2.ZERO
 var tilt := 0.0
 var dragging := false
 var hovered := false
+var hide_face := false:
+	set(value):
+		if hide_face == value:
+			return
+		hide_face = value
+		queue_redraw()
 
 var _pointer := Vector2.ZERO
 var _pressed := false
@@ -131,6 +138,7 @@ func _drawn_scale() -> float:
 func press(at: Vector2) -> void:
 	if _pressed or not draggable:
 		return
+	hide_face = false
 	_pressed = true
 	_press_at = at
 	_pointer = at
@@ -148,6 +156,8 @@ func move(at: Vector2) -> void:
 		# The card was picked up: the beat runs on the card's own Juice.
 		Feedback.play(&"placed", self)
 		drag_started.emit()
+	if dragging:
+		drag_moved.emit(at)
 
 
 func release(at: Vector2) -> void:
@@ -221,6 +231,8 @@ func _paint_face() -> void:
 
 
 func _draw() -> void:
+	if hide_face:
+		return
 	# The face is drawn under a transform that (a) shifts it by `offset`, (b) rotates and scales it
 	# about the face's centre, and (c) leaves _paint_face's origin at the face's top-left. Godot
 	# draws a point p at `position + R*S*p`, so folding the -size/2 in means the position below is

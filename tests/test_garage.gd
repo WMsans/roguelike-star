@@ -744,3 +744,100 @@ func test_melee_handle_sits_on_slot_in_garage() -> void:
 	assert_eq(piece.position, slot_px + Vector2(-def.mount_offset.x, def.mount_offset.y) * ChGarage.ZOOM,
 		"flipped chainsaw mirrors around its handle on the slot")
 	_complete()
+
+
+func test_drag_mounted_part_to_empty_slot_moves_branch() -> void:
+	var inventory := _inventory([&"strut", &"roller"])
+	var layout := _layout(&"cutter")
+	var garage: ChGarage = _garage_scene(inventory, layout, _catalog())
+	assert_true(garage.drop_part(&"strut", [1]))
+	assert_true(garage.drop_part(&"roller", [1, 0]))
+	garage.click_part([1])
+	var dropped: Array = []
+	garage.piece_dropped.connect(func(path: Array[int], at: Vector2) -> void: dropped.append([path, at]))
+	var from: Vector2 = garage.get_global_position() + garage.screen_of([1])
+	var to: Vector2 = garage.get_global_position() + garage.screen_of([2])
+	_button(from, true)
+	_move(to)
+	_button(to, false)
+	assert_eq(dropped.size(), 0, "dropping on a free slot moves internally instead of emitting piece_dropped")
+	assert_true(layout.get_node(_typed_path([1])) == null, "old slot is empty")
+	var moved := layout.get_node(_typed_path([2]))
+	assert_true(moved != null and moved.part_id == &"strut" and moved.flipped, "flipped strut moved to slot 2")
+	var child := layout.get_node(_typed_path([2, 0]))
+	assert_true(child != null and child.part_id == &"roller", "child wheel moved with strut")
+	assert_true(garage.piece_at(_typed_path([2])) != null, "moved piece has a pit node")
+	_complete()
+
+
+func test_drag_mounted_part_to_occupied_slot_swaps() -> void:
+	var inventory := _inventory([&"roller", &"chainsaw"])
+	var layout := _layout(&"cutter")
+	var garage: ChGarage = _garage_scene(inventory, layout, _catalog())
+	assert_true(garage.drop_part(&"roller", [0]))
+	assert_true(garage.drop_part(&"chainsaw", [2]))
+	var dropped: Array = []
+	garage.piece_dropped.connect(func(path: Array[int], at: Vector2) -> void: dropped.append([path, at]))
+	var from: Vector2 = garage.get_global_position() + garage.screen_of([0])
+	var to: Vector2 = garage.get_global_position() + garage.piece_at(_typed_path([2])).position
+	_button(from, true)
+	_move(to)
+	_button(to, false)
+	assert_eq(dropped.size(), 0, "dropping on an occupied slot swaps internally")
+	assert_eq(layout.get_node(_typed_path([0])).part_id, &"chainsaw", "chainsaw swapped into slot 0")
+	assert_eq(layout.get_node(_typed_path([2])).part_id, &"roller", "roller swapped into slot 2")
+	_complete()
+
+
+func test_drag_parent_to_own_descendant_does_not_move() -> void:
+	var inventory := _inventory([&"long_arm", &"roller"])
+	var layout := _layout(&"cutter")
+	var garage: ChGarage = _garage_scene(inventory, layout, _catalog())
+	assert_true(garage.drop_part(&"long_arm", [1]))
+	assert_true(garage.drop_part(&"roller", [1, 0]))
+	var from: Vector2 = garage.get_global_position() + garage.screen_of([1])
+	var to: Vector2 = garage.get_global_position() + garage.screen_of([1, 0])
+	_button(from, true)
+	_move(to)
+	_button(to, false)
+	assert_eq(layout.get_node(_typed_path([1])).part_id, &"long_arm", "long_arm stayed in slot 1")
+	assert_eq(layout.get_node(_typed_path([1, 0])).part_id, &"roller", "wheel stayed on long_arm")
+	_complete()
+
+
+func test_drag_preview_sets_and_clears_and_hides_tooltip() -> void:
+	var garage: ChGarage = await _ready_garage([&"roller", &"chainsaw"])
+	assert_true(garage.drop_part(&"roller", [0]))
+	_move(garage.get_global_position() + garage.screen_of([0]))
+	assert_true(garage.tooltip.visible, "hovering mounted wheel shows tooltip")
+	garage.preview_drag(&"chainsaw", garage.get_global_position() + garage.screen_of([2]))
+	assert_eq(garage.drag_preview_id, &"chainsaw", "drag preview tracks the dragged part id")
+	assert_true(not garage.tooltip.visible, "drag preview hides the pit tooltip")
+	garage.clear_drag_preview()
+	assert_eq(garage.drag_preview_id, &"", "clear_drag_preview resets the preview id")
+	_complete()
+
+
+func test_lift_emits_pieces_lifted_with_branch_and_origin() -> void:
+	var inventory := _inventory([&"strut", &"roller"])
+	var layout := _layout(&"cutter")
+	var garage: ChGarage = _garage_scene(inventory, layout, _catalog())
+	assert_true(garage.drop_part(&"strut", [1]))
+	assert_true(garage.drop_part(&"roller", [1, 0]))
+	var seen: Array = []
+	garage.pieces_lifted.connect(func(entries: Array[Dictionary]) -> void: seen.append(entries))
+	assert_true(garage.lift([1]))
+	assert_eq(seen.size(), 1, "pieces_lifted emitted once for the branch")
+	var batch: Array[Dictionary] = seen[0]
+	assert_eq(batch.size(), 2, "both parent and child reported")
+	assert_eq(batch[0][&"id"], &"strut")
+	assert_eq(batch[0][&"inventory_index"], 0)
+	assert_eq(batch[1][&"id"], &"roller")
+	assert_eq(batch[1][&"inventory_index"], 1)
+	# Lifting with an explicit origin (e.g., dragged off to the bar) uses that origin for the root.
+	assert_true(garage.drop_part(&"strut", [1]))
+	var custom_origin := Vector2(400, 600)
+	assert_true(garage.lift([1], custom_origin))
+	assert_eq(seen.size(), 2)
+	assert_eq(seen[1][0][&"global_pos"], custom_origin, "root lifted piece starts at custom origin")
+	_complete()

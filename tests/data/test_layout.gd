@@ -202,3 +202,58 @@ func test_mirrored_keeps_title_and_style() -> void:
 	assert_eq(layout.mirrored().title, "Oil Baron", "the mirror keeps the name")
 	assert_eq(layout.mirrored().drive_style, &"kiter", "and the style")
 	_complete()
+
+
+func test_move_subtree_preserves_branch_flip_and_state() -> void:
+	var layout := ChChariotLayout.new()
+	layout.body_id = &"cutter"
+	assert_true(layout.place(_typed_path([1]), &"strut", {&"damage_bonus": 5}))
+	layout.toggle_flip(_typed_path([1]))
+	assert_true(layout.place(_typed_path([1, 0]), &"roller"))
+	assert_true(layout.move_subtree(_typed_path([1]), _typed_path([2])), "move to free slot succeeds")
+	assert_true(layout.get_node(_typed_path([1])) == null, "old slot is now empty")
+	var moved := layout.get_node(_typed_path([2]))
+	assert_true(moved != null, "new slot holds the strut")
+	assert_eq(moved.part_id, &"strut", "part id preserved")
+	assert_true(moved.flipped, "flip flag preserved")
+	assert_eq(int(moved.state.get(&"damage_bonus", 0)), 5, "state preserved")
+	var child := layout.get_node(_typed_path([2, 0]))
+	assert_true(child != null and child.part_id == &"roller", "attached child moved with parent")
+	assert_true(not layout.move_subtree(_typed_path([2]), _typed_path([2, 0])),
+		"cannot move a parent onto its own descendant")
+	assert_true(not layout.move_subtree(_typed_path([2]), _typed_path([2])),
+		"cannot move onto the same slot")
+	assert_true(layout.get_node(_typed_path([2])) == moved, "refusals leave the tree intact")
+	_complete()
+
+
+func test_swap_subtrees_swaps_branches_with_state() -> void:
+	var layout := ChChariotLayout.new()
+	layout.body_id = &"cutter"
+	assert_true(layout.place(_typed_path([1]), &"strut"))
+	layout.toggle_flip(_typed_path([1]))
+	assert_true(layout.place(_typed_path([1, 0]), &"roller"))
+	assert_true(layout.place(_typed_path([2]), &"chainsaw", {&"kills": 3}))
+	assert_true(layout.swap_subtrees(_typed_path([1]), _typed_path([2])), "swap succeeds")
+	var at_1 := layout.get_node(_typed_path([1]))
+	var at_2 := layout.get_node(_typed_path([2]))
+	assert_true(at_1 != null and at_1.part_id == &"chainsaw", "chainsaw moved to slot 1")
+	assert_eq(int(at_1.state.get(&"kills", 0)), 3, "chainsaw state preserved")
+	assert_true(at_2 != null and at_2.part_id == &"strut" and at_2.flipped, "flipped strut moved to slot 2")
+	var child := layout.get_node(_typed_path([2, 0]))
+	assert_true(child != null and child.part_id == &"roller", "strut kept its child")
+	_complete()
+
+
+func test_swap_subtrees_refuses_ancestor_descendant() -> void:
+	var layout := ChChariotLayout.new()
+	layout.body_id = &"cutter"
+	assert_true(layout.place(_typed_path([1]), &"strut"))
+	assert_true(layout.place(_typed_path([1, 0]), &"roller"))
+	assert_true(not layout.swap_subtrees(_typed_path([1]), _typed_path([1, 0])),
+		"cannot swap parent with its own child")
+	assert_true(not layout.swap_subtrees(_typed_path([1, 0]), _typed_path([1])),
+		"cannot swap child with its own parent")
+	assert_eq(layout.get_node(_typed_path([1])).part_id, &"strut", "parent untouched")
+	assert_eq(layout.get_node(_typed_path([1, 0])).part_id, &"roller", "child untouched")
+	_complete()

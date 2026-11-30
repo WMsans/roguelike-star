@@ -31,6 +31,9 @@ signal piece_dropped(path: Array[int], at: Vector2)
 # the swap, because the parts a new body cannot seat are sold and the gold is the shop's to pay. The
 # hold has already been cleared when this arrives.
 signal body_requested(id: StringName, index: int)
+# One or more mounted pieces lifted home to the inventory, parent first: each entry carries
+# {id, global_pos, flipped, inventory_index} so the screen can fly each piece into its new bar card.
+signal pieces_lifted(entries: Array[Dictionary])
 
 const ZOOM := 6.0  # cells -> pixels: the hull, the parts and the one in hand all read at this scale
 const CHARIOT_AT := Vector2(640, 250)  # the hull's centre, in garage-local pixels
@@ -46,6 +49,7 @@ var layout: ChChariotLayout = null
 var catalog: ChCatalog = null
 var held_id: StringName = &""  # the carried part in hand; &"" when nothing is
 var held_index := -1  # which carried copy the hold names; -1 when the id alone says it
+var drag_preview_id: StringName = &""  # bar card dragged into the pit, drawn as the part itself
 var hover_path: Array[int] = []  # the mounted part under the pointer, empty when nothing is
 
 var _pit: Control = null  # the input surface: a click here places, lifts, flips or drags a piece
@@ -65,6 +69,7 @@ var _drag_from := Vector2.ZERO  # that press, garage-local, which the 6 px is me
 var _press_path: Array[int] = []  # the mounted piece it landed on, empty when it landed on sand
 var _drag_path: Array[int] = []  # the piece a drag picked up; empty while it is still a click
 var _drag_at := Vector2.ZERO  # the pointer while it drags: the piece is drawn here
+var _drag_preview_at := Vector2.ZERO  # garage-local pointer for a bar card previewed in the pit
 
 
 func _init() -> void:
@@ -140,7 +145,7 @@ func mount_from_inventory(index: int, path) -> bool:
 	return true
 
 
-func lift(path) -> bool:
+func lift(path, from_global := Vector2.INF) -> bool:
 	# A lift hands the whole branch home to the inventory: remove returns the subtree with its
 	# children, and its ids go back parent first, which is the order that lets a re-drop mount
 	# the parent again before the child that needs it.
@@ -156,10 +161,66 @@ func lift(path) -> bool:
 	if _overflows(layout.subtree_part_ids(node).size()):
 		_refuse_piece(step)
 		return false
+	var lifted: Array[Dictionary] = []
+	var root_def: ChPartDef = catalog.part(node.part_id) if catalog != null else null
+	var root_center := _part_center(screen_of(step), root_def, node.flipped) if root_def != null else screen_of(step)
+	var has_origin := is_finite(from_global.x) and is_finite(from_global.y)
+	_collect_lifted(step, node, root_center, has_origin, from_global, lifted)
+	var start_index := inventory.part_ids.size()
 	# get_node just resolved this path, so remove cannot answer null for it.
 	_lift_branches([layout.remove(step)])
+	for i in lifted.size():
+		lifted[i][&"inventory_index"] = start_index + i
 	changed.emit()
 	_sync_pit()
+	pieces_lifted.emit(lifted)
+	return true
+
+
+func _collect_lifted(path: Array[int], node: ChSlotNode, root_center: Vector2,
+		has_origin: bool, origin_global: Vector2, out: Array[Dictionary]) -> void:
+	var def: ChPartDef = catalog.part(node.part_id) if catalog != null else null
+	var center_local := _part_center(screen_of(path), def, node.flipped) if def != null else screen_of(path)
+	var global_pos: Vector2 = origin_global + (center_local - root_center) if has_origin \
+		else get_global_transform_with_canvas() * center_local
+	out.append({
+		&"id": node.part_id,
+		&"global_pos": global_pos,
+		&"flipped": node.flipped,
+		&"inventory_index": -1,
+	})
+	for key in node.children.keys():
+		var child_path: Array[int] = _typed(path)
+		child_path.append(key)
+		_collect_lifted(child_path, node.children[key], root_center, has_origin, origin_global, out)
+
+
+func move_part(from_path, to_path) -> bool:
+	if layout == null:
+		return false
+	var from_step: Array[int] = _typed(from_path)
+	var to_step: Array[int] = _typed(to_path)
+	if not layout.move_subtree(from_step, to_step):
+		return false
+	changed.emit()
+	_sync_pit()
+	Feedback.play(&"placed", piece_at(to_step))
+	_refresh_tooltip()
+	return true
+
+
+func swap_parts(path_a, path_b) -> bool:
+	if layout == null:
+		return false
+	var step_a: Array[int] = _typed(path_a)
+	var step_b: Array[int] = _typed(path_b)
+	if not layout.swap_subtrees(step_a, step_b):
+		return false
+	changed.emit()
+	_sync_pit()
+	Feedback.play(&"placed", piece_at(step_a))
+	Feedback.play(&"placed", piece_at(step_b))
+	_refresh_tooltip()
 	return true
 
 
@@ -207,6 +268,30 @@ func hold(id: StringName, index := -1) -> void:
 	held_index = index if index >= 0 else -1
 	if _held_layer != null:
 		_held_layer.queue_redraw()
+	_refresh_tooltip()
+
+
+func preview_drag(id: StringName, global: Vector2) -> void:
+	# A bar card dragged out into the pit: draw the part (or hull) itself at the pit's zoom on the
+	# held layer and highlight the nearest free slot under it.
+	drag_preview_id = id
+	_drag_preview_at = _to_local(global)
+	_pointer = _drag_preview_at
+	if _held_layer != null:
+		_held_layer.queue_redraw()
+	if _markers != null:
+		_markers.queue_redraw()
+	_refresh_tooltip()
+
+
+func clear_drag_preview() -> void:
+	if drag_preview_id == &"":
+		return
+	drag_preview_id = &""
+	if _held_layer != null:
+		_held_layer.queue_redraw()
+	if _markers != null:
+		_markers.queue_redraw()
 	_refresh_tooltip()
 
 
@@ -409,12 +494,12 @@ func _follow_pointer(pointer: Vector2) -> void:
 
 
 func _refresh_tooltip() -> void:
-	# The one place the tooltip is shown or hidden: a held part hides it, and otherwise it names the
-	# hull part under the pointer, or nothing is shown at all. The cards' own tooltips belong to the bar.
+	# The one place the tooltip is shown or hidden: a held part, bar drag preview, or mounted drag
+	# hides it, and otherwise it names the hull part under the pointer, or nothing is shown at all.
 	if tooltip == null:
 		return
 	var bounds := Rect2(Vector2.ZERO, size)
-	if held_id != &"":
+	if held_id != &"" or drag_preview_id != &"" or not _drag_path.is_empty():
 		tooltip.hide_tooltip()
 	else:
 		var def := _hovered_def()
@@ -543,17 +628,23 @@ func _drag_to(at: Vector2) -> void:
 	# The press on a mounted piece: under the 6 px it is still the click it always was, past it the
 	# piece comes off the pit and is drawn at the pointer until it is let go.
 	_drag_at = at
+	_pointer = at
 	if _drag_path.is_empty():
 		if _press_path.is_empty() or at.distance_to(_drag_from) <= DRAG_THRESHOLD:
 			return
 		_drag_path = _press_path
+		_refresh_tooltip()
 	_sync_drag()
+	if _markers != null:
+		_markers.queue_redraw()
+	if _hover != null:
+		_hover.queue_redraw()
 
 
 func _end_drag(at: Vector2) -> void:
-	# The press let go. A drag hands the path and the screen point to the owner, which lifts it or
-	# sells it - the pit changes nothing here. A press that never moved past the threshold is today's
-	# click on a mounted part: it lifts the branch.
+	# The press let go. A drag onto another chariot slot moves (empty) or swaps (occupied); otherwise
+	# it hands the path and screen point to the owner (which lifts it to the bar). A press under
+	# DRAG_THRESHOLD is a click, lifting the branch.
 	var dropped: Array[int] = _drag_path
 	var pressed: Array[int] = _press_path  # the press's own piece: a release under 6 px is a click
 	_pressed = false
@@ -563,30 +654,110 @@ func _end_drag(at: Vector2) -> void:
 	_sync_drag()
 	_follow_pointer(at)
 	if not dropped.is_empty():
+		var target := _drag_target(at, dropped)
+		var kind: StringName = target.get(&"kind", &"")
+		if kind == &"move":
+			move_part(dropped, target[&"path"])
+			return
+		if kind == &"swap":
+			swap_parts(dropped, target[&"path"])
+			return
 		piece_dropped.emit(dropped, get_global_transform_with_canvas() * at)
 		return
 	if not pressed.is_empty():
 		lift(pressed)
 
 
+func _drag_target(pointer: Vector2, dragged_path: Array[int]) -> Dictionary:
+	# Resolves what releasing dragged_path at pointer would do: move into a free slot or swap with
+	# another mounted part. When a wide part's box overlaps a nearby free slot's reach, whichever
+	# target's centre is closer to the pointer wins, so the highlight and the release always agree.
+	var free_slot := _drag_slot_near(pointer, dragged_path)
+	var target_part := _drag_hover_at(pointer, dragged_path)
+	if free_slot.is_empty() and target_part.is_empty():
+		return {}
+	if target_part.is_empty():
+		return {&"kind": &"move", &"path": free_slot[0], &"cells": free_slot[1]}
+	if free_slot.is_empty():
+		return {&"kind": &"swap", &"path": target_part}
+	var free_px: Vector2 = CHARIOT_AT + free_slot[1] * ZOOM
+	var node: ChSlotNode = layout.get_node(target_part)
+	var def: ChPartDef = catalog.part(node.part_id)
+	var part_px: Vector2 = _part_center(screen_of(target_part), def, node.flipped)
+	if pointer.distance_to(part_px) <= pointer.distance_to(free_px):
+		return {&"kind": &"swap", &"path": target_part}
+	return {&"kind": &"move", &"path": free_slot[0], &"cells": free_slot[1]}
+
+
+func _drag_slot_near(pointer: Vector2, dragged_path: Array[int]) -> Array:
+	# Nearest free slot within MARK_PX, excluding extension slots that belong to the dragged branch.
+	var best: Array = []
+	var best_gap := MARK_PX
+	for entry in _free_slots():
+		var slot_path: Array[int] = entry[0]
+		if slot_path == dragged_path or (layout != null and layout.is_descendant(dragged_path, slot_path)):
+			continue
+		var gap: float = (CHARIOT_AT + entry[1] * ZOOM - pointer).length()
+		if gap <= best_gap:
+			best_gap = gap
+			best = entry
+	return best
+
+
+func _drag_hover_at(pointer: Vector2, dragged_path: Array[int]) -> Array[int]:
+	# Deepest mounted part under pointer that can be swapped with dragged_path (neither itself nor a
+	# descendant or ancestor of dragged_path).
+	var best: Array[int] = []
+	var best_depth := -1
+	if layout == null or catalog == null:
+		return best
+	for path in layout.all_paths():
+		var typed_path: Array[int] = _typed(path)
+		if typed_path == dragged_path or layout.is_descendant(dragged_path, typed_path) \
+				or layout.is_descendant(typed_path, dragged_path):
+			continue
+		var node: ChSlotNode = layout.get_node(typed_path)
+		var def: ChPartDef = catalog.part(node.part_id)
+		if def == null:
+			continue
+		if not _box_at(screen_of(typed_path), def, node.flipped).has_point(pointer):
+			continue
+		if typed_path.size() - 1 > best_depth:
+			best_depth = typed_path.size() - 1
+			best = typed_path
+	return best
+
+
 func _sync_drag() -> void:
-	# The dragged piece is drawn at the pointer rather than in its slot, so its own piece is hidden
-	# until it lands. A drop the owner refuses re-shows it by clearing _drag_path and syncing again.
+	# The dragged branch is drawn at the pointer rather than in its slot, so its pieces are hidden
+	# until it lands. A drop the owner refuses re-shows them by clearing _drag_path and syncing again.
+	var hidden := {}
+	if not _drag_path.is_empty() and layout != null:
+		for path in layout.all_paths():
+			var typed_path: Array[int] = _typed(path)
+			if typed_path == _drag_path or layout.is_descendant(_drag_path, typed_path):
+				hidden[str(typed_path)] = true
 	for key in _pieces:
-		_pieces[key].visible = key != str(_drag_path)
+		_pieces[key].visible = not hidden.has(key)
 	if _drag_layer != null:
 		_drag_layer.queue_redraw()
 
 
 func _draw_drag() -> void:
-	# The dragged part, at the pointer and at the pit's zoom, so it reads as the piece that will be
-	# dropped rather than a thumbnail of it.
+	# The dragged part (and any attached children), at the pointer and at the pit's zoom, so it reads
+	# as the branch that will be dropped rather than a thumbnail of it.
 	if _drag_path.is_empty() or catalog == null or layout == null:
 		return
-	var node: ChSlotNode = layout.get_node(_drag_path)
-	var def: ChPartDef = catalog.part(node.part_id) if node != null else null
-	if def != null:
-		ChPartCard.paint(_drag_layer, _part_center(_drag_at, def, node.flipped), def, ZOOM, node.flipped)
+	var root_cells: Vector2 = layout.cells_of(_drag_path, catalog)
+	for path in layout.all_paths():
+		var typed_path: Array[int] = _typed(path)
+		if typed_path != _drag_path and not layout.is_descendant(_drag_path, typed_path):
+			continue
+		var node: ChSlotNode = layout.get_node(typed_path)
+		var def: ChPartDef = catalog.part(node.part_id) if node != null else null
+		if def != null:
+			var slot_at_px := _drag_at + (layout.cells_of(typed_path, catalog) - root_cells) * ZOOM
+			ChPartCard.paint(_drag_layer, _part_center(slot_at_px, def, node.flipped), def, ZOOM, node.flipped)
 
 
 func _build_pit_nodes() -> void:
@@ -697,9 +868,17 @@ func _drop_piece(key: String) -> void:
 
 func _draw_markers() -> void:
 	# The free slot markers, between the hull and the parts. A free slot is a dashed empty square;
-	# while a part is in hand, the one a click would drop into is filled, which is the only
-	# instruction the screen gives.
-	var near := _slot_near(_pointer) if held_id != &"" and _held_body() == null else []
+	# while a part is in hand, previewed from a bar drag, or dragged from another slot, the one a
+	# drop would land in is filled.
+	var near: Array = []
+	if not _drag_path.is_empty():
+		var target := _drag_target(_drag_at, _drag_path)
+		if target.get(&"kind", &"") == &"move":
+			near = [target[&"path"], target[&"cells"]]
+	elif drag_preview_id != &"" and (catalog == null or catalog.body(drag_preview_id) == null):
+		near = _slot_near(_drag_preview_at)
+	elif held_id != &"" and _held_body() == null:
+		near = _slot_near(_pointer)
 	for entry in _free_slots():
 		var marker := Rect2(CHARIOT_AT + entry[1] * ZOOM - Vector2(MARK_PX, MARK_PX) * 0.5,
 			Vector2(MARK_PX, MARK_PX))
@@ -710,15 +889,25 @@ func _draw_markers() -> void:
 
 func _draw_hover() -> void:
 	# The hovered part's box and range circle, over everything, read from the layout rather than the
-	# piece, so a part's pop does not drag the outline with it.
-	if layout == null or catalog == null or hover_path.is_empty():
+	# piece, so a part's pop does not drag the outline with it. While dragging a mounted piece over
+	# another swappable part, highlight that target instead.
+	if layout == null or catalog == null:
 		return
-	var hovered: ChSlotNode = layout.get_node(hover_path)
+	var target_path: Array[int] = []
+	if not _drag_path.is_empty():
+		var target := _drag_target(_drag_at, _drag_path)
+		if target.get(&"kind", &"") == &"swap":
+			target_path = target[&"path"]
+	else:
+		target_path = hover_path
+	if target_path.is_empty():
+		return
+	var hovered: ChSlotNode = layout.get_node(target_path)
 	var hdef: ChPartDef = catalog.part(hovered.part_id) if hovered != null else null
 	if hdef == null:
 		return
-	var centre := screen_of(hover_path)
-	if hdef.proximity_range > 0.0:
+	var centre := screen_of(target_path)
+	if _drag_path.is_empty() and hdef.proximity_range > 0.0:
 		# The brief's proximity outline: the def's range in cells, scaled onto the chariot.
 		_hover.draw_circle(centre, hdef.proximity_range * ZOOM,
 			Color(HOVER_COLOR.r, HOVER_COLOR.g, HOVER_COLOR.b, 0.12), true)
@@ -747,17 +936,18 @@ func _dashed_line(canvas: CanvasItem, from: Vector2, to: Vector2, color: Color) 
 
 
 func _draw_held() -> void:
-	# The thing in hand, at the pointer and at the pit's zoom, so it reads as the piece that will be
-	# dropped rather than a thumbnail of it. The pointer is read at draw time because that is the only
-	# position that cannot be stale: a motion the strip's cards swallow still moved the mouse.
-	# A body draws as its hull: it is the shape the drop will put under the parts.
-	if held_id == &"" or catalog == null:
+	# The thing in hand (or dragged out of the inventory bar into the pit), at the pointer and at the
+	# pit's zoom, so it reads as the piece that will be dropped rather than a card.
+	if catalog == null:
 		return
-	var at := _held_layer.get_local_mouse_position()
-	var def: ChPartDef = catalog.part(held_id)
+	var id: StringName = drag_preview_id if drag_preview_id != &"" else held_id
+	if id == &"":
+		return
+	var at := _drag_preview_at if drag_preview_id != &"" else _held_layer.get_local_mouse_position()
+	var def: ChPartDef = catalog.part(id)
 	if def != null:
 		ChPartCard.paint(_held_layer, _part_center(at, def), def, ZOOM)
 		return
-	var body: ChBodyDef = catalog.body(held_id)
+	var body: ChBodyDef = catalog.body(id)
 	if body != null:
 		ChBodyCard.paint_hull(_held_layer, at, body, ZOOM)

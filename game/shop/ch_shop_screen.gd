@@ -21,6 +21,9 @@ const BUTTON_TOP := 470.0  # Next sits under the stage content
 const BUTTON_H := 44.0
 const STAGE_PAD := 24.0
 const GOLD_POP_TIME := 0.6  # how long "+N" holds before the readout comes back
+const FLIGHT_DURATION := 0.24  # seconds a lifted pit piece arcs into its bar slot
+const FLIGHT_ARC := 64.0  # upward curve height of the flight arc, in pixels
+const FLIGHT_STAGGER := 0.04  # delay between pieces when lifting a multi-part branch
 
 var run: ChRun = null
 var catalog: ChCatalog = null
@@ -35,6 +38,7 @@ var next_button: Button = null
 var bar: ChInventoryBar = null
 var garage: ChGarage = null
 var tooltip: ChPartTooltip = null  # a shelf part card's def, above the stage row while it is hovered
+var _flight_layer: Control = null  # top overlay for lifted pit pieces flying into bar cards
 
 var _option_cards: Array[ChCard] = []  # the three faces, in phase.options order (for a refusal)
 # The shelf, in row order: each entry is {&"card": ChCard, &"item_index": int}. Taken items leave the
@@ -118,7 +122,14 @@ func _init() -> void:
 	bar.name = "Bar"
 	add_child(bar)
 	bar.card_clicked.connect(_on_bar_clicked)
+	bar.card_drag_moved.connect(_on_bar_drag_moved)
 	bar.card_dropped.connect(_on_bar_dropped)
+	_flight_layer = Control.new()
+	_flight_layer.name = "FlightLayer"
+	_flight_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_flight_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flight_layer.z_index = 60
+	add_child(_flight_layer)
 	# Last, so it draws over the stage row and the bar; its own _init sets the ignore filter and the
 	# z index.
 	tooltip = ChPartTooltip.new()
@@ -138,6 +149,7 @@ func setup(run_in: ChRun, catalog_in: ChCatalog) -> void:
 	middle.add_child(garage)
 	garage.piece_dropped.connect(_on_piece_dropped)
 	garage.body_requested.connect(_on_body_requested)
+	garage.pieces_lifted.connect(_on_pieces_lifted)
 	# Any mount, lift or flip changes the inventory, and the bar is the one place that is drawn.
 	garage.changed.connect(bar.refresh)
 	garage.hide()
@@ -151,6 +163,7 @@ func _on_toggle() -> void:
 	# The one thing the toggle is allowed to do. The phase, the cards and the garage's build all stay.
 	if stage_view == null or garage == null:
 		return
+	garage.clear_drag_preview()
 	stage_view.visible = not stage_view.visible
 	garage.visible = not stage_view.visible
 	toggle.text = "Shop" if garage.visible else "Garage"
@@ -272,9 +285,41 @@ func _on_bar_clicked(index: int) -> void:
 		garage.hold(ids[index], index)
 
 
+func _on_bar_drag_moved(index: int, at: Vector2) -> void:
+	# While the garage is open, a dragged inventory card morphs into the pit-scale part as soon as it
+	# leaves the bar into the pit, and turns back into a card if pulled back over the bar.
+	if bar == null or run == null:
+		return
+	var card := bar.card_at(index)
+	if garage == null or not garage.visible:
+		if card != null and card.hide_face:
+			card.hide_face = false
+		if garage != null:
+			garage.clear_drag_preview()
+		return
+	var ids: Array[StringName] = run.inventory.part_ids
+	if index < 0 or index >= ids.size() or card == null:
+		garage.clear_drag_preview()
+		return
+	if not bar.contains_global(at):
+		card.hide_face = true
+		garage.preview_drag(ids[index], at)
+	else:
+		if card.hide_face:
+			card.hide_face = false
+			Feedback.play(&"hover", card)
+		garage.clear_drag_preview()
+
+
 func _on_bar_dropped(index: int, at: Vector2) -> void:
 	# The bar's drop routing, in the one order that keeps a part: SELL first (it owns the right end),
 	# then a slot, then the garage's own zones while the garage is showing.
+	if bar != null:
+		var dragged := bar.card_at(index)
+		if dragged != null and dragged.hide_face:
+			dragged.hide_face = false
+	if garage != null:
+		garage.clear_drag_preview()
 	if phase == null or bar == null:
 		return
 	if bar.over_sell(at):
@@ -307,10 +352,68 @@ func _on_bar_dropped(index: int, at: Vector2) -> void:
 
 func _on_piece_dropped(path, at: Vector2) -> void:
 	# A mounted piece let go over the bar's slots is lifted home. SELL never takes pit pieces (spec
-	# call 9), and the garage handles its own refusal shake.
+	# call 9), and the garage handles its own refusal shake. Passing `at` lets the lifted piece fly
+	# directly from where it was released rather than snapping back to the chariot first.
 	if bar == null or bar.slot_index_at(at) < 0 or garage == null:
 		return
-	garage.lift(path)
+	garage.lift(path, at)
+
+
+func _on_pieces_lifted(entries: Array[Dictionary]) -> void:
+	# Each lifted part flies from its pit/release position along an arc into its new inventory slot,
+	# then reveals the bar card with a placed pop.
+	if not is_inside_tree() or _flight_layer == null or bar == null or catalog == null:
+		return
+	var inv := _flight_layer.get_global_transform_with_canvas().affine_inverse()
+	for i in entries.size():
+		var entry: Dictionary = entries[i]
+		var def: ChPartDef = catalog.part(entry[&"id"])
+		if def == null:
+			continue
+		var inv_index: int = int(entry[&"inventory_index"])
+		var card := bar.card_at(inv_index)
+		if card != null:
+			card.hide_face = true
+		var piece := ChPitPiece.new()
+		var juice := ChJuice.of(piece)
+		if juice != null:
+			juice.writes_parent = false
+		piece.show_part(def, bool(entry[&"flipped"]))
+		var start_local: Vector2 = inv * (entry[&"global_pos"] as Vector2)
+		var target_local: Vector2 = inv * bar.slot_global_center(inv_index)
+		var control: Vector2 = (start_local + target_local) * 0.5 - Vector2(0.0, FLIGHT_ARC)
+		piece.position = start_local
+		piece.scale = Vector2.ONE * 1.18
+		var dir := signf(target_local.x - start_local.x)
+		if is_zero_approx(dir):
+			dir = 1.0
+		piece.rotation = dir * deg_to_rad(16.0)
+		_flight_layer.add_child(piece)
+		var tween := create_tween()
+		var delay := i * FLIGHT_STAGGER
+		if delay > 0.0:
+			tween.tween_interval(delay)
+		tween.set_parallel(true)
+		tween.tween_method(func(t: float) -> void:
+			if not is_instance_valid(piece):
+				return
+			var u := 1.0 - t
+			piece.position = u * u * start_local + 2.0 * u * t * control + t * t * target_local
+		, 0.0, 1.0, FLIGHT_DURATION).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tween.tween_property(piece, ^"scale", Vector2.ONE * 0.85, FLIGHT_DURATION) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.tween_property(piece, ^"rotation", 0.0, FLIGHT_DURATION) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tween.set_parallel(false)
+		tween.finished.connect(func() -> void:
+			if is_instance_valid(piece):
+				if piece.get_parent() != null:
+					piece.get_parent().remove_child(piece)
+				piece.queue_free()
+			if is_instance_valid(card):
+				card.hide_face = false
+				Feedback.play(&"placed", card)
+		)
 
 
 func _on_body_requested(id: StringName, index: int) -> void:

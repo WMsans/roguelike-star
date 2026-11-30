@@ -16,6 +16,8 @@ class_name ChInventoryBar extends PanelContainer
 # the bar knows nothing of that.
 
 signal card_clicked(index: int)
+# The global (screen) point a dragged card moved to, so the screen can switch it to a pit part.
+signal card_drag_moved(index: int, at: Vector2)
 # The global (screen) point it was let go at: the screen tests its own drop zones against it.
 signal card_dropped(index: int, at: Vector2)
 
@@ -146,6 +148,27 @@ func over_sell(global: Vector2) -> bool:
 	return _sell.has_point(_to_local(global))
 
 
+func contains_global(global: Vector2) -> bool:
+	if _layer == null:
+		return false
+	var local := _to_local(global)
+	if _layer.size.x > 0.0:
+		return Rect2(Vector2.ZERO, _layer.size).has_point(local)
+	return local.y >= 0.0 and local.y <= maxf(_layer.size.y, HEIGHT)
+
+
+func card_at(index: int) -> ChCard:
+	if index < 0 or index >= _cards.size():
+		return null
+	return _cards[index]
+
+
+func slot_global_center(index: int) -> Vector2:
+	if index < 0 or index >= _slots.size():
+		return get_global_rect().get_center()
+	return _layer.get_global_transform_with_canvas() * _slots[index].get_center()
+
+
 func highlight(card_def: ChPartDef = null, sellable := true) -> void:
 	# While a card is dragged, the zones that would accept it get an ACCENT rim. The def is kept
 	# because it is what the sell zone prices when the pointer is over it; a shelf card carries none
@@ -208,8 +231,9 @@ func _make_card(id: StringName) -> ChCard:
 
 
 func _wire(card: ChCard) -> ChCard:
-	# The three connections every carried card has: its own drag, its drop and its hover.
+	# The connections every carried card has: its own drag, drag motion, drop and hover.
 	card.drag_started.connect(_on_card_drag_started.bind(card))
+	card.drag_moved.connect(_on_card_drag_moved.bind(card))
 	card.dropped.connect(_on_card_dropped.bind(card))
 	card.hover_changed.connect(_on_card_hover.bind(card))
 	return card
@@ -234,6 +258,13 @@ func _on_card_drag_started(card: ChCard) -> void:
 	if tooltip != null:
 		tooltip.hide_tooltip()
 	highlight(def_of(card))
+
+
+func _on_card_drag_moved(at: Vector2, card: ChCard) -> void:
+	_update_sell_label(at)
+	var index := _index_of(card)
+	if index >= 0:
+		card_drag_moved.emit(index, at)
 
 
 func _on_card_dropped(at: Vector2, card: ChCard) -> void:

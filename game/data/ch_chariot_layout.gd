@@ -77,6 +77,54 @@ func remove(path: Array[int]) -> ChSlotNode:
 	return child
 
 
+func is_descendant(ancestor: Array[int], path: Array[int]) -> bool:
+	if ancestor.is_empty() or path.size() <= ancestor.size():
+		return false
+	for i in ancestor.size():
+		if path[i] != ancestor[i]:
+			return false
+	return true
+
+
+func move_subtree(from_path: Array[int], to_path: Array[int]) -> bool:
+	if from_path.is_empty() or to_path.is_empty() or from_path == to_path:
+		return false
+	if is_descendant(from_path, to_path):
+		return false
+	if get_node(from_path) == null:
+		return false
+	var target_table: Dictionary = slots
+	if to_path.size() > 1:
+		var target_parent: ChSlotNode = get_node(to_path.slice(0, to_path.size() - 1))
+		if target_parent == null:
+			return false
+		target_table = target_parent.children
+	var target_index: int = to_path[to_path.size() - 1]
+	if target_table.has(target_index):
+		return false
+	var node: ChSlotNode = remove(from_path)
+	if node == null:
+		return false
+	target_table[target_index] = node
+	return true
+
+
+func swap_subtrees(path_a: Array[int], path_b: Array[int]) -> bool:
+	if path_a.is_empty() or path_b.is_empty() or path_a == path_b:
+		return false
+	if is_descendant(path_a, path_b) or is_descendant(path_b, path_a):
+		return false
+	var node_a: ChSlotNode = get_node(path_a)
+	var node_b: ChSlotNode = get_node(path_b)
+	if node_a == null or node_b == null:
+		return false
+	var table_a: Dictionary = slots if path_a.size() == 1 else get_node(path_a.slice(0, path_a.size() - 1)).children
+	var table_b: Dictionary = slots if path_b.size() == 1 else get_node(path_b.slice(0, path_b.size() - 1)).children
+	table_a[path_a[path_a.size() - 1]] = node_b
+	table_b[path_b[path_b.size() - 1]] = node_a
+	return true
+
+
 func toggle_flip(path: Array[int]) -> void:
 	# The garage clicks a part to send it facing the other way: only the flag changes, and what
 	# moves is where its children hang, which is the flag anchor_of reads.

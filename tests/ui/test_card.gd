@@ -273,3 +273,34 @@ func test_every_part_name_fits_its_card() -> void:
 			assert_true(ChUi.FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1,
 				ChPartCard.FONT).x <= inner, "%s: '%s' fits the width" % [def.id, line])
 	_complete()
+
+
+func test_drag_moved_emits_while_dragging() -> void:
+	var card := ChCard.new()
+	card.size = Vector2(100, 120)
+	_parent().add_child(card)
+	var moves: Array[Vector2] = []
+	card.drag_moved.connect(func(at: Vector2) -> void: moves.append(at))
+	var start := Vector2(50, 60)
+	var p1 := start + Vector2(0, 20)
+	var p2 := start + Vector2(30, -40)
+	card.press(start)
+	card.move(start + Vector2(2, 0))
+	assert_eq(moves.size(), 0, "under DRAG_THRESHOLD emits no drag_moved")
+	card.move(p1)
+	card.move(p2)
+	assert_eq(moves, [p1, p2], "drag_moved reports every motion once dragging starts")
+	card.release(p2)
+	_complete()
+
+
+func test_hide_face_resets_on_press() -> void:
+	var card := ChCard.new()
+	card.size = Vector2(100, 120)
+	_parent().add_child(card)
+	card.hide_face = true
+	assert_true(card.hide_face, "hide_face can be toggled on")
+	card.press(Vector2(50, 60))
+	assert_true(not card.hide_face, "pressing a card ensures its face is visible")
+	card.release(Vector2(50, 60))
+	_complete()

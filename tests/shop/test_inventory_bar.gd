@@ -221,3 +221,24 @@ func test_a_carried_body_gets_a_card() -> void:
 	card.release(_global(bar, bar._sell.get_center()))
 	assert_true(bar._drag_card == null, "the drop ends the bar's own follow")
 	_complete()
+
+
+func test_bar_drag_moved_and_geometry_helpers() -> void:
+	var bar := _bar([&"roller"])
+	assert_true(bar.card_at(0) != null, "card_at(0) returns the carried card")
+	assert_true(bar.card_at(5) == null, "out-of-range card_at returns null")
+	var slot_center := bar.slot_global_center(0)
+	assert_true(bar.contains_global(slot_center), "slot center is inside the bar")
+	assert_true(not bar.contains_global(Vector2(slot_center.x, 10.0)), "top of screen is outside the bar")
+	var seen: Array = []
+	bar.card_drag_moved.connect(func(index: int, at: Vector2) -> void: seen.append([index, at]))
+	var card := bar.card_at(0)
+	var start := _centre_of(card)
+	var target := Vector2(start.x, 200.0)
+	card.press(start)
+	card.move(target)
+	assert_eq(seen.size(), 1, "dragging a bar card emits card_drag_moved")
+	assert_eq(seen[0][0], 0, "with the dragged card's inventory index")
+	assert_eq(seen[0][1], target, "and the pointer's global position")
+	card.release(target)
+	_complete()
