@@ -133,10 +133,10 @@ Simple, universal, weak. Price 2 gold.
 |---|---|---|---|---|---|---|---|---|
 | C01 | Rocket Pod | Weapon | 4 | 4 | — | — | Fire a rocket: 60 damage. | A: CATS Rocket Launcher |
 | C02 | Cannon | Weapon | 6 | 7 | — | — | Fire a heavy shell: 120 damage. | M: CATS Potato Cannon (slower, heavier) |
-| C03 | Chainsaw | Weapon, Melee | 2/s | Melee | — | — | 15 damage per tick. | A: CATS Chainsaw |
-| C04 | Drill | Weapon, Melee | 2/s | Melee | — | — | 12 damage per tick. Digs terrain up to hardness 5. | C: CATS Drill + Noita Digging Bolt |
-| C05 | Stinger | Weapon, Melee | 3 | 2 | — | — | Stab: 25 damage. Reaches twice as far as other melee weapons. | A: CATS Stinger |
-| C06 | Spinning Blade | Weapon, Melee | 1/s | Melee | — | — | 10 damage per tick. Still hits when upside down or airborne. | A: CATS Blade |
+| C03 | Chainsaw | Weapon, Melee | 2/s | Melee | — | — | 40 damage per tick. | A: CATS Chainsaw |
+| C04 | Drill | Weapon, Melee | 2/s | Melee | — | — | 32 damage per tick. Digs terrain up to hardness 5. | C: CATS Drill + Noita Digging Bolt |
+| C05 | Stinger | Weapon, Melee | 3 | 2 | — | — | Stab: 65 damage. Reaches twice as far as other melee weapons. | A: CATS Stinger |
+| C06 | Spinning Blade | Weapon, Melee | 1/s | Melee | — | — | 28 damage per tick. Still hits when upside down or airborne. | A: CATS Blade |
 | C07 | Laser | Weapon, Beam | 3/s | Beam | — | — | 12 damage per second along the beam. | A: CATS Laser |
 | C08 | Shotgun | Weapon | 5 | 5 | — | — | 7 pellets of 12 damage. Knocks both chariots back. | A: CATS Shotgun |
 | C09 | Minigun | Weapon | 1 | 0.5 | — | — | Fire a bullet: 6 damage. | A: CATS Minigun |
@@ -166,7 +166,7 @@ Simple, universal, weak. Price 2 gold.
 |---|---|---|---|---|---|---|---|---|
 | C19 | Frost Sprayer | Weapon, Ice | 3 | 4 | — | — | 15 damage. Sprays frost cells over the part hit. | A: Bazaar Frost Potion |
 | C20 | Water Cannon | Weapon, Ice | 3 | 4 | — | — | A jet of water: 10 damage, pushes the enemy back. Spawns water cells. | A: Noita Water Trail |
-| C21 | Ice Pick | Weapon, Ice, Melee | 2 | 2 | — | — | 20 damage. 40 instead if the part hit has Freeze. | M: Bazaar Ice Pick |
+| C21 | Ice Pick | Weapon, Ice, Melee | 2 | 2 | — | — | 50 damage. 100 instead if the part hit has Freeze. | M: Bazaar Ice Pick |
 
 ### Electric (3)
 

@@ -32,18 +32,18 @@ func test_cannon_120_damage() -> void:
 	_complete()
 
 
-# C03: a continuous melee weapon, 15 a tick.
-func test_chainsaw_15_damage_per_tick() -> void:
+# C03: a continuous melee weapon, 40 a tick.
+func test_chainsaw_40_damage_per_tick() -> void:
 	var ctx := await duel([[[7], &"chainsaw"]], [], 60.0)
 	var foe: ChChariotRuntime = ctx.chariots[1]
 	var before := foe.hp
 	await step(ctx, TICK, false, true)
-	assert_eq(before - foe.hp, 15, "one tick of the saw pays 15")
+	assert_eq(before - foe.hp, 40, "one tick of the saw pays 40")
 	_complete()
 
 
-# C04: 12 a tick, and the tip digs the ground in front of it once a second.
-func test_drill_12_damage_per_tick() -> void:
+# C04: 32 a tick, and the tip digs the ground in front of it once a second.
+func test_drill_32_damage_per_tick() -> void:
 	var ctx := await duel([[[7], &"drill"]], [], 60.0)
 	var foe: ChChariotRuntime = ctx.chariots[1]
 	# Rock in front of the tip (the reach box ends at x 229.5 with mount_offset 7), clear of the enemy hull at 190.
@@ -52,31 +52,31 @@ func test_drill_12_damage_per_tick() -> void:
 	var before := foe.hp
 	await step(ctx, TICK, false, true)
 	await step(ctx, 0.5, false, true)
-	assert_eq(before - foe.hp, 12, "one tick of the drill pays 12")
+	assert_eq(before - foe.hp, 32, "one tick of the drill pays 32")
 	assert_true(dug.size() > 0 and int(dug[0].data["count"]) > 0, "the tip dug the rock in front of it")
 	_complete()
 
 
-# C05: 25, and it reaches twice as far as the other melee weapons: the hull is out of a 24-cell
+# C05: 65, and it reaches twice as far as the other melee weapons: the hull is out of a 24-cell
 # reach at this gap and inside the Stinger's 48.
-func test_stinger_25_damage() -> void:
+func test_stinger_65_damage() -> void:
 	var ctx := await duel([[[7], &"stinger"]], [], 100.0)
 	var foe: ChChariotRuntime = ctx.chariots[1]
 	var before := foe.hp
 	await step(ctx, 2.1)
 	await step(ctx, TICK, true)
-	assert_eq(before - foe.hp, 25, "the stab pays 25 at twice the reach")
+	assert_eq(before - foe.hp, 65, "the stab pays 65 at twice the reach")
 	_complete()
 
 
-# C06: 10 a tick, and the square reach box ignores which way the part faces: this one is mounted
+# C06: 28 a tick, and the square reach box ignores which way the part faces: this one is mounted
 # flipped, so it is turned away from the enemy and still hits.
-func test_spinning_blade_10_damage_per_tick() -> void:
+func test_spinning_blade_28_damage_per_tick() -> void:
 	var ctx := await duel([[[7], &"spinning_blade", true]], [], 60.0)
 	var foe: ChChariotRuntime = ctx.chariots[1]
 	var before := foe.hp
 	await step(ctx, TICK, false, true)
-	assert_eq(before - foe.hp, 10, "one tick of the blade pays 10, facing away")
+	assert_eq(before - foe.hp, 28, "one tick of the blade pays 28, facing away")
 	_complete()
 
 

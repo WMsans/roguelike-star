@@ -84,21 +84,21 @@ func test_water_cannon_10_damage_pushes_and_soaks() -> void:
 	_complete()
 
 
-# C21: 20, or 40 when the struck holder is frozen.
-func test_ice_pick_20_or_40_on_a_frozen_holder() -> void:
+# C21: 50, or 100 when the struck holder is frozen.
+func test_ice_pick_50_or_100_on_a_frozen_holder() -> void:
 	var ctx := await duel([[[7], &"ice_pick"]], [], 60.0)
 	var foe: ChChariotRuntime = ctx.chariots[1]
 	var before := foe.hp
 	await step(ctx, 2.1)
 	await step(ctx, TICK, true)
-	assert_eq(before - foe.hp, 20, "the pick pays 20 on a warm hull")
+	assert_eq(before - foe.hp, 50, "the pick pays 50 on a warm hull")
 	var frozen := await duel([[[7], &"ice_pick"]], [], 60.0)
 	var frozen_foe: ChChariotRuntime = frozen.chariots[1]
 	var frozen_before := frozen_foe.hp
 	await step(frozen, 2.1)
 	frozen.give_status(frozen_foe, ChStatuses.FREEZE, 1)
 	await step(frozen, TICK, true)
-	assert_eq(frozen_before - frozen_foe.hp, 40, "and 40 on a frozen one")
+	assert_eq(frozen_before - frozen_foe.hp, 100, "and 100 on a frozen one")
 	_complete()
 
 
@@ -278,7 +278,7 @@ func test_sharpener_3_more_on_a_melee_neighbour() -> void:
 	var foe: ChChariotRuntime = ctx.chariots[1]
 	var before := foe.hp
 	await step(ctx, TICK, false, true)
-	assert_eq(before - foe.hp, 18, "the saw's 15 plus the Sharpener's 3")
+	assert_eq(before - foe.hp, 43, "the saw's 40 plus the Sharpener's 3")
 	_complete()
 
 
