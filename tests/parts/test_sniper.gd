@@ -86,7 +86,7 @@ func test_rangefinder_1_a_hit_per_10_cells() -> void:
 	stinger.cooldown_left = 0.0  # a fresh part starts on its full cooldown
 	var before := foe.hp
 	await step(ctx, TICK, true, false)
-	assert_eq(before - foe.hp, 29, "the stab's 25 plus 4 for the 40 cells")
+	assert_eq(before - foe.hp, 69, "the stab's 65 plus 4 for the 40 cells")
 	_complete()
 
 
@@ -132,7 +132,7 @@ func test_long_barrel_50_more_and_3_more_seconds() -> void:
 	stinger.cooldown_left = 0.0  # a fresh part starts on its full cooldown
 	var before := foe.hp
 	await step(ctx, TICK, true, false)
-	assert_eq(before - foe.hp, 75, "the stab's 25 plus 50")
+	assert_eq(before - foe.hp, 115, "the stab's 65 plus 50")
 	assert_near(stinger.cooldown, 5.0, 0.001, "and 2 s + 3 s to reload")
 	_complete()
 

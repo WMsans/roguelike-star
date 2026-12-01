@@ -1,8 +1,8 @@
 extends ChBehaviour
 
-# The Buzzsaw Arm (U31): a continuous melee weapon that hits 5 harder on its next landed tick after
+# The Buzzsaw Arm (U31): a continuous melee weapon that hits 12 harder on its next landed tick after
 # a neighbour fires.
-const BONUS := 5
+const BONUS := 12
 
 var next_bonus := 0  # what the next landed tick adds, armed by a neighbour's firing
 

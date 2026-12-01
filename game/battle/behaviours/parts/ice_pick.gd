@@ -1,8 +1,8 @@
 extends ChBehaviour
 
-# The Ice Pick (C21): a cooldown stab out to the def's reach (24 cells) that pays 20, or 40 when the
+# The Ice Pick (C21): a cooldown stab out to the def's reach (24 cells) that pays 50, or 100 when the
 # holder it strikes - the part hit, or the hull's body - is frozen.
-const FROZEN_DAMAGE := 40
+const FROZEN_DAMAGE := 100
 
 func fire(ctx: ChBattleContext) -> void:
 	var target := _nearest_enemy_body(ctx, _reach_box())

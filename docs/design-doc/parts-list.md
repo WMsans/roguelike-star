@@ -133,10 +133,10 @@ Simple, universal, weak. Price 2 gold.
 |---|---|---|---|---|---|---|---|---|
 | C01 | Rocket Pod | Weapon | 4 | 4 | — | — | Fire a rocket: 60 damage. | A: CATS Rocket Launcher |
 | C02 | Cannon | Weapon | 6 | 7 | — | — | Fire a heavy shell: 120 damage. | M: CATS Potato Cannon (slower, heavier) |
-| C03 | Chainsaw | Weapon, Melee | 2/s | Melee | — | — | 15 damage per tick. | A: CATS Chainsaw |
-| C04 | Drill | Weapon, Melee | 2/s | Melee | — | — | 12 damage per tick. Digs terrain up to hardness 5. | C: CATS Drill + Noita Digging Bolt |
-| C05 | Stinger | Weapon, Melee | 3 | 2 | — | — | Stab: 25 damage. Reaches twice as far as other melee weapons. | A: CATS Stinger |
-| C06 | Spinning Blade | Weapon, Melee | 1/s | Melee | — | — | 10 damage per tick. Still hits when upside down or airborne. | A: CATS Blade |
+| C03 | Chainsaw | Weapon, Melee | 2/s | Melee | — | — | 40 damage per tick. | A: CATS Chainsaw |
+| C04 | Drill | Weapon, Melee | 2/s | Melee | — | — | 32 damage per tick. Digs terrain up to hardness 5. | C: CATS Drill + Noita Digging Bolt |
+| C05 | Stinger | Weapon, Melee | 3 | 2 | — | — | Stab: 65 damage. Reaches twice as far as other melee weapons. | A: CATS Stinger |
+| C06 | Spinning Blade | Weapon, Melee | 1/s | Melee | — | — | 28 damage per tick. Still hits when upside down or airborne. | A: CATS Blade |
 | C07 | Laser | Weapon, Beam | 3/s | Beam | — | — | 12 damage per second along the beam. | A: CATS Laser |
 | C08 | Shotgun | Weapon | 5 | 5 | — | — | 7 pellets of 12 damage. Knocks both chariots back. | A: CATS Shotgun |
 | C09 | Minigun | Weapon | 1 | 0.5 | — | — | Fire a bullet: 6 damage. | A: CATS Minigun |
@@ -166,7 +166,7 @@ Simple, universal, weak. Price 2 gold.
 |---|---|---|---|---|---|---|---|---|
 | C19 | Frost Sprayer | Weapon, Ice | 3 | 4 | — | — | 15 damage. Sprays frost cells over the part hit. | A: Bazaar Frost Potion |
 | C20 | Water Cannon | Weapon, Ice | 3 | 4 | — | — | A jet of water: 10 damage, pushes the enemy back. Spawns water cells. | A: Noita Water Trail |
-| C21 | Ice Pick | Weapon, Ice, Melee | 2 | 2 | — | — | 20 damage. 40 instead if the part hit has Freeze. | M: Bazaar Ice Pick |
+| C21 | Ice Pick | Weapon, Ice, Melee | 2 | 2 | — | — | 50 damage. 100 instead if the part hit has Freeze. | M: Bazaar Ice Pick |
 
 ### Electric (3)
 
@@ -293,11 +293,11 @@ More powerful and leaning towards a build. Price 6 gold.
 
 | ID | Name | Tags | En | CD | Rng | Ext | Effect | SCAMPER |
 |---|---|---|---|---|---|---|---|---|
-| U31 | Buzzsaw Arm | Weapon, Melee | 2/s | Melee | S | — | 12 damage per tick. When a neighbour fires, this deals +5 on its next tick. | C: CATS Chainsaw + Bazaar Bayonet |
+| U31 | Buzzsaw Arm | Weapon, Melee | 2/s | Melee | S | — | 32 damage per tick. When a neighbour fires, this deals +12 on its next tick. | C: CATS Chainsaw + Bazaar Bayonet |
 | U32 | Hot Teeth | Fire, Melee | 0 | — | S | — | When a neighbouring melee weapon fires, spawn a fire cell on what it hit. | C: Sharpener (C34) + Flame |
 | U33 | Gear Train | Stats, Melee | 0 | — | S | — | Every 4th time a neighbouring melee weapon fires, gain 1 energy. | P: melee ticks as an energy source |
-| U34 | Heavy Grinder | Weapon, Melee | 3/s | Melee | — | — | 20 damage per tick, +2 for each second of unbroken contact. Resets when contact breaks. | A: CATS Minigun (spin-up) |
-| U35 | Rotary Drill | Weapon, Melee, Earth | 2/s | Melee | — | — | 12 damage per tick. Digs up to hardness 7. Gains 1 Block per cell dug. | A: Noita Luminous Drill |
+| U34 | Heavy Grinder | Weapon, Melee | 3/s | Melee | — | — | 50 damage per tick, +5 for each second of unbroken contact. Resets when contact breaks. | A: CATS Minigun (spin-up) |
+| U35 | Rotary Drill | Weapon, Melee, Earth | 2/s | Melee | — | — | 32 damage per tick. Digs up to hardness 7. Gains 1 Block per cell dug. | A: Noita Luminous Drill |
 | U36 | Overdrive Clutch | Melee, Tricky | 0 | — | S | — | Every 10th time a neighbouring melee weapon fires, it gains 3 Speedup. | M: Bazaar Rolling Pin (count instead of haste) |
 
 ### 4.7 Sniper (Weapon, ranged)
@@ -319,7 +319,7 @@ More powerful and leaning towards a build. Price 6 gold.
 | U44 | Blast Shield | Earth, Defence | 0 | — | S | — | When an explosion happens within range, neighbours gain 10 Block. | M: Sandbag (C29) for neighbours |
 | U45 | Demolition Charge | Weapon, Earth | 6 | 9 | — | — | A large explosion where it lands: 80 damage, digs up to hardness 6. | A: Noita Bomb |
 | U46 | Mine Layer | Earth | 3 | 7 | — | — | Drop a mine behind you. It explodes (medium) when an enemy part comes near. | A: Noita Unstable Crystal |
-| U47 | Excavator | Earth, Melee | 2/s | Melee | — | — | 8 damage per tick. Digs straight down under this part up to hardness 6, opening the way to lava. | A: Noita Digging Bolt |
+| U47 | Excavator | Earth, Melee | 2/s | Melee | — | — | 24 damage per tick. Digs straight down under this part up to hardness 6, opening the way to lava. | A: Noita Digging Bolt |
 
 ### 4.9 Gale (Wind)
 
@@ -375,10 +375,10 @@ More powerful and leaning towards a build. Price 6 gold.
 
 | ID | Name | Tags | En | CD | Rng | Ext | Effect | SCAMPER |
 |---|---|---|---|---|---|---|---|---|
-| U73 | Ram Spike | Weapon, Melee | 0 | — | — | — | When you ram the enemy, deal 40 damage to the part rammed. | A: CATS Climbing Wheel (damage on contact) |
+| U73 | Ram Spike | Weapon, Melee | 0 | — | — | — | When you ram the enemy, deal 100 damage to the part rammed. | A: CATS Climbing Wheel (damage on contact) |
 | U74 | Booster Rocket | Wind | 3 | 8 | — | — | Launch the chariot forward. | A: CATS Booster |
 | U75 | Pogo Spring | Tricky | 3 | 7 | — | — | Jump. When you land, deal 30 damage to enemy parts underneath. | R: CATS Lifter (lifts you, not them) |
-| U76 | Spiked Wheel | Wheel, Melee | 2/s | — | — | — | A wheel. While driving, it fires as a melee weapon each second, dealing 8 damage to what it touches. | A: CATS Climbing Wheel |
+| U76 | Spiked Wheel | Wheel, Melee | 2/s | — | — | — | A wheel. While driving, it fires as a melee weapon each second, dealing 22 damage to what it touches. | A: CATS Climbing Wheel |
 | U77 | Harpoon | Tricky | 3 | — | — | — | Start of battle: pull both chariots together. | A: CATS Harpoon |
 
 ### 4.15 Last Stand (Defence / Tricky)
@@ -455,7 +455,7 @@ Very strong, usually a build's core. Price 12 gold.
 | ID | Name | Tags | En | CD | Rng | Ext | Effect | SCAMPER |
 |---|---|---|---|---|---|---|---|---|
 | R15 | Meshing Gearbox | Melee, Tricky | 0 | — | S | — | When a neighbouring melee weapon fires, every other neighbouring melee weapon also fires (once per tick). | C: Bazaar Bayonet + melee ticks |
-| R16 | Bloodsaw | Weapon, Melee | 2/s | Melee | — | — | 15 damage per tick, +1 for every tick dealt this battle. | M: Bazaar Rolling Pin (grows per tick) |
+| R16 | Bloodsaw | Weapon, Melee | 2/s | Melee | — | — | 40 damage per tick, +3 for every tick dealt this battle. | M: Bazaar Rolling Pin (grows per tick) |
 | R17 | Grinding Engine | Melee, Stats | 0 | — | S | — | Neighbouring melee weapons cost no energy. | E: continuous energy cost |
 
 ### 5.7 Sniper

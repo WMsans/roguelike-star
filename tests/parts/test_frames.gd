@@ -266,7 +266,7 @@ func test_turret_melee_hits_the_enemy_in_front_once() -> void:
 	var foe: ChChariotRuntime = ctx.chariots[1]
 	var before := foe.hp
 	await step(ctx, TICK, false, true)
-	assert_eq(before - foe.hp, 8, "half of 15, once")
+	assert_eq(before - foe.hp, 20, "half of 40, once")
 	_complete()
 
 

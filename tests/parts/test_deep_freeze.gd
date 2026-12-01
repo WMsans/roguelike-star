@@ -157,13 +157,13 @@ func test_ice_scope_25_more_on_a_frozen_target() -> void:
 	var foe: ChChariotRuntime = ctx.chariots[1]
 	var before := foe.hp
 	await step(ctx, TICK, false, true)
-	assert_eq(before - foe.hp, 15, "the saw's 15 on a warm hull")
+	assert_eq(before - foe.hp, 40, "the saw's 40 on a warm hull")
 	var frozen := await duel([[[6], &"ice_scope"], [[7], &"chainsaw"]], [], 60.0)
 	var frozen_foe: ChChariotRuntime = frozen.chariots[1]
 	frozen.give_status(frozen_foe, ChStatuses.FREEZE, 1)
 	var frozen_before := frozen_foe.hp
 	await step(frozen, TICK, false, true)
-	assert_eq(frozen_before - frozen_foe.hp, 40, "and 40 on a frozen one")
+	assert_eq(frozen_before - frozen_foe.hp, 65, "and 65 on a frozen one")
 	_complete()
 
 

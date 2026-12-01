@@ -71,8 +71,8 @@ func _ram(ctx: ChBattleContext, speed := RAM_SPEED + 5.0) -> Array:
 	return rams
 
 
-# U73: ramming deals 40 to the part rammed.
-func test_ram_spike_40_on_the_part_rammed() -> void:
+# U73: ramming deals 100 to the part rammed.
+func test_ram_spike_100_on_the_part_rammed() -> void:
 	var ctx := await duel([[[7], &"ram_spike"]], [], 80.0)
 	var spike := of(ctx, 0, &"ram_spike")
 	assert_true(spike != null, "the ram spike mounted")
@@ -85,10 +85,10 @@ func test_ram_spike_40_on_the_part_rammed() -> void:
 		assert_true(target != null, "and the part it rammed")
 		if target != null:
 			assert_true(target.side == 1, "an enemy part")
-	assert_eq(_paid(hits, spike), [40], "40 damage on what it rammed")
+	assert_eq(_paid(hits, spike), [100], "100 damage on what it rammed")
 	# Once per contact: another tick inside the same contact pays nothing more.
 	ctx.tick(TICK, [0.0, 0.0], [], [])
-	assert_eq(_paid(hits, spike), [40], "a second tick of the same contact is not a second ram")
+	assert_eq(_paid(hits, spike), [100], "a second tick of the same contact is not a second ram")
 	_complete()
 
 
@@ -154,8 +154,8 @@ func test_pogo_spring_jumps_and_30_on_the_next_landing() -> void:
 	_complete()
 
 
-# U76: while driving, one melee tick a second for 8, and PART_FIRED each time.
-func test_spiked_wheel_fires_8_each_second_while_driving() -> void:
+# U76: while driving, one melee tick a second for 22, and PART_FIRED each time.
+func test_spiked_wheel_fires_22_each_second_while_driving() -> void:
 	var ctx := await duel([[[7], &"spiked_wheel"]])
 	var wheel := of(ctx, 0, &"spiked_wheel")
 	assert_true(wheel != null, "the spiked wheel mounted")
@@ -164,7 +164,7 @@ func test_spiked_wheel_fires_8_each_second_while_driving() -> void:
 	await step(ctx, 2.1, false, false, 1.0)
 	assert_eq(_paid(hits, wheel).size(), 2, "two ticks in two seconds of driving")
 	for paid in _paid(hits, wheel):
-		assert_eq(paid, 8, "8 a tick")
+		assert_eq(paid, 22, "22 a tick")
 	var mine := 0
 	for event in fired:
 		if event.source == wheel:
@@ -218,7 +218,7 @@ func test_wrecking_gear_fires_each_melee_3_times() -> void:
 	var fired := sink(ctx, ChEvent.PART_FIRED)
 	var rams: Array = await _ram(ctx)
 	assert_eq(rams.size(), 1, "the ram landed")
-	assert_eq(_paid(hits, saw), [15, 15, 15], "each melee weapon fires 3 times")
+	assert_eq(_paid(hits, saw), [40, 40, 40], "each melee weapon fires 3 times")
 	var forced := 0
 	for event in fired:
 		if event.source == saw and bool(event.data.get("forced", false)):
@@ -303,7 +303,7 @@ func test_spiked_wheel_hits_whatever_its_rotation() -> void:
 		var hits := sink(ctx, ChEvent.HIT)
 		ctx.chariots[0].driving = true
 		wheel.behaviour.process(ctx, 1.0)
-		assert_eq(_paid(hits, wheel), [8], "8 to what it touches at rotation %s" % turn)
+		assert_eq(_paid(hits, wheel), [22], "22 to what it touches at rotation %s" % turn)
 		_free_tracked()
 	_complete()
 

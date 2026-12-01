@@ -42,8 +42,8 @@ func _gains(gains: Array, status: StringName) -> Array:
 	return out
 
 
-# U31: 12 a tick, and +5 on the next landed tick after a neighbour fires.
-func test_buzzsaw_arm_5_more_after_a_neighbour_fires() -> void:
+# U31: 32 a tick, and +12 on the next landed tick after a neighbour fires.
+func test_buzzsaw_arm_12_more_after_a_neighbour_fires() -> void:
 	var ctx := await duel([[[6], &"buzzsaw_arm"], [[7], &"stinger"]], [], 60.0)
 	var saw := of(ctx, 0, &"buzzsaw_arm")
 	var stinger := of(ctx, 0, &"stinger")
@@ -54,7 +54,7 @@ func test_buzzsaw_arm_5_more_after_a_neighbour_fires() -> void:
 	await step(ctx, TICK, true, false)  # the stinger fires, which arms the saw's bonus
 	await step(ctx, 1.05, false, true)
 	await step(ctx, 1.05, false, true)
-	assert_eq(_paid(hits, saw), [12, 17, 12], "12 a tick, +5 once, then back to 12")
+	assert_eq(_paid(hits, saw), [32, 44, 32], "32 a tick, +12 once, then back to 32")
 	_complete()
 
 
@@ -92,8 +92,8 @@ func test_gear_train_gains_1_energy_every_4th_neighbour_fire() -> void:
 	_complete()
 
 
-# U34: 20 a tick, +2 for every second of unbroken contact, and a tick that finds nothing resets it.
-func test_heavy_grinder_ramps_2_a_second_until_contact_breaks() -> void:
+# U34: 50 a tick, +5 for every second of unbroken contact, and a tick that finds nothing resets it.
+func test_heavy_grinder_ramps_5_a_second_until_contact_breaks() -> void:
 	var ctx := await duel([[[7], &"heavy_grinder"]], [], 60.0)
 	var grinder := of(ctx, 0, &"heavy_grinder")
 	var foe: ChChariotRuntime = ctx.chariots[1]
@@ -106,16 +106,16 @@ func test_heavy_grinder_ramps_2_a_second_until_contact_breaks() -> void:
 	await step(ctx, 1.05, false, true)
 	# Contact breaks: the hull is dragged out of the 24-cell reach, so the ticks that follow find
 	# nothing and the count resets. A miss leaves the timer at 0, so the first tick after contact
-	# returns lands at once, and it is the reset that keeps it at the base 20.
+	# returns lands at once, and it is the reset that keeps it at the base 50.
 	foe.chassis.global_position.x += 100.0
 	await step(ctx, 1.05, false, true)
 	foe.chassis.global_position.x -= 100.0
 	await step(ctx, 1.05, false, true)
-	assert_eq(_paid(hits, grinder), [20, 22, 20, 22], "20 a tick, +2 a second, 20 again after a miss")
+	assert_eq(_paid(hits, grinder), [50, 55, 50, 55], "50 a tick, +5 a second, 50 again after a miss")
 	_complete()
 
 
-# U35: 12 a tick, digs up to hardness 7, and gains 1 Block for every cell dug.
+# U35: 32 a tick, digs up to hardness 7, and gains 1 Block for every cell dug.
 func test_rotary_drill_digs_hardness_7_and_gains_block_per_cell() -> void:
 	var ctx := await duel([[[7], &"rotary_drill"]], [], 60.0)
 	var drill := of(ctx, 0, &"rotary_drill")
@@ -132,8 +132,8 @@ func test_rotary_drill_digs_hardness_7_and_gains_block_per_cell() -> void:
 	var hits := sink(ctx, ChEvent.HIT)
 	var before := foe.hp
 	await step(ctx, TICK, false, true)
-	assert_eq(before - foe.hp, 12, "one tick of the drill pays 12")
-	assert_eq(_paid(hits, drill), [12], "from the drill itself")
+	assert_eq(before - foe.hp, 32, "one tick of the drill pays 32")
+	assert_eq(_paid(hits, drill), [32], "from the drill itself")
 	assert_eq(dug.size(), 1, "the tip dug once")
 	if dug.size() == 1:
 		var cells := int(dug[0].data["count"])
@@ -176,7 +176,7 @@ func test_meshing_gearbox_fires_the_other_melee_neighbour() -> void:
 	var hits := sink(ctx, ChEvent.HIT)
 	var fired := sink(ctx, ChEvent.PART_FIRED)
 	await step(ctx, TICK, false, true)
-	assert_eq(_paid(hits, stinger), [25], "the gearbox fired the stinger")
+	assert_eq(_paid(hits, stinger), [65], "the gearbox fired the stinger")
 	# A volley's fire would reset the cooldown to the def's 2 s; a forced one leaves it where it was
 	# (counted down by the tick, so it is a hair under the 99 set here).
 	assert_true(stinger.cooldown_left > 98.0, "and left its cooldown alone")
@@ -202,7 +202,7 @@ func test_meshing_gearbox_forces_a_weapon_once_a_tick() -> void:
 	other.cooldown_left = 99.0
 	var hits := sink(ctx, ChEvent.HIT)
 	await step(ctx, TICK, true, true)  # the press fires one stinger, the hold ticks the saw
-	assert_eq(_paid(hits, other), [25], "two firings in one tick force the stinger once")
+	assert_eq(_paid(hits, other), [65], "two firings in one tick force the stinger once")
 	_free_tracked()
 	# Two gearboxes, each with a firing neighbour of its own, both in range of one weapon: the
 	# marker belongs to the fight, not to a gearbox, so the second gearbox's forcing in the same
@@ -218,7 +218,7 @@ func test_meshing_gearbox_forces_a_weapon_once_a_tick() -> void:
 	var twice := sink(ctx, ChEvent.HIT)
 	await step(ctx, 2.1)  # both stingers' own 2 s cooldown, so the press fires them
 	await step(ctx, TICK, true, false)  # one press, so both gearboxes ask in the same tick
-	assert_eq(_paid(twice, forced), [25], "two gearboxes force the stinger once, not twice")
+	assert_eq(_paid(twice, forced), [65], "two gearboxes force the stinger once, not twice")
 	_complete()
 
 
@@ -241,15 +241,15 @@ func test_meshing_gearbox_loop_ends() -> void:
 	_complete()
 
 
-# R16: 15 a tick, +1 for every tick it has landed this battle.
-func test_bloodsaw_15_plus_its_landed_ticks() -> void:
+# R16: 40 a tick, +3 for every tick it has landed this battle.
+func test_bloodsaw_40_plus_3_per_landed_tick() -> void:
 	var ctx := await duel([[[7], &"bloodsaw"]], [], 60.0)
 	var saw := of(ctx, 0, &"bloodsaw")
 	assert_true(saw != null, "the saw mounted")
 	var hits := sink(ctx, ChEvent.HIT)
 	await step(ctx, TICK, false, true)
 	await step(ctx, 1.05, false, true)
-	assert_eq(_paid(hits, saw), [15, 16], "15 on the first tick, 16 on the second")
+	assert_eq(_paid(hits, saw), [40, 43], "40 on the first tick, 43 on the second")
 	_complete()
 
 
