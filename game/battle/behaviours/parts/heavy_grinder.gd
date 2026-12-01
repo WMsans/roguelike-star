@@ -1,8 +1,8 @@
 extends ChBehaviour
 
-# The Heavy Grinder (U34): 20 a tick, and 2 more for every second of unbroken contact. Contact is read
+# The Heavy Grinder (U34): 50 a tick, and 5 more for every second of unbroken contact. Contact is read
 # every frame, button down or up, so the moment nothing is in reach the ramp starts over.
-const RAMP := 2
+const RAMP := 5
 
 var seconds := 0  # consecutive landed ticks
 

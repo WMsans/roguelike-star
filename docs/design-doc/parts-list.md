@@ -293,11 +293,11 @@ More powerful and leaning towards a build. Price 6 gold.
 
 | ID | Name | Tags | En | CD | Rng | Ext | Effect | SCAMPER |
 |---|---|---|---|---|---|---|---|---|
-| U31 | Buzzsaw Arm | Weapon, Melee | 2/s | Melee | S | — | 12 damage per tick. When a neighbour fires, this deals +5 on its next tick. | C: CATS Chainsaw + Bazaar Bayonet |
+| U31 | Buzzsaw Arm | Weapon, Melee | 2/s | Melee | S | — | 32 damage per tick. When a neighbour fires, this deals +12 on its next tick. | C: CATS Chainsaw + Bazaar Bayonet |
 | U32 | Hot Teeth | Fire, Melee | 0 | — | S | — | When a neighbouring melee weapon fires, spawn a fire cell on what it hit. | C: Sharpener (C34) + Flame |
 | U33 | Gear Train | Stats, Melee | 0 | — | S | — | Every 4th time a neighbouring melee weapon fires, gain 1 energy. | P: melee ticks as an energy source |
-| U34 | Heavy Grinder | Weapon, Melee | 3/s | Melee | — | — | 20 damage per tick, +2 for each second of unbroken contact. Resets when contact breaks. | A: CATS Minigun (spin-up) |
-| U35 | Rotary Drill | Weapon, Melee, Earth | 2/s | Melee | — | — | 12 damage per tick. Digs up to hardness 7. Gains 1 Block per cell dug. | A: Noita Luminous Drill |
+| U34 | Heavy Grinder | Weapon, Melee | 3/s | Melee | — | — | 50 damage per tick, +5 for each second of unbroken contact. Resets when contact breaks. | A: CATS Minigun (spin-up) |
+| U35 | Rotary Drill | Weapon, Melee, Earth | 2/s | Melee | — | — | 32 damage per tick. Digs up to hardness 7. Gains 1 Block per cell dug. | A: Noita Luminous Drill |
 | U36 | Overdrive Clutch | Melee, Tricky | 0 | — | S | — | Every 10th time a neighbouring melee weapon fires, it gains 3 Speedup. | M: Bazaar Rolling Pin (count instead of haste) |
 
 ### 4.7 Sniper (Weapon, ranged)
@@ -319,7 +319,7 @@ More powerful and leaning towards a build. Price 6 gold.
 | U44 | Blast Shield | Earth, Defence | 0 | — | S | — | When an explosion happens within range, neighbours gain 10 Block. | M: Sandbag (C29) for neighbours |
 | U45 | Demolition Charge | Weapon, Earth | 6 | 9 | — | — | A large explosion where it lands: 80 damage, digs up to hardness 6. | A: Noita Bomb |
 | U46 | Mine Layer | Earth | 3 | 7 | — | — | Drop a mine behind you. It explodes (medium) when an enemy part comes near. | A: Noita Unstable Crystal |
-| U47 | Excavator | Earth, Melee | 2/s | Melee | — | — | 8 damage per tick. Digs straight down under this part up to hardness 6, opening the way to lava. | A: Noita Digging Bolt |
+| U47 | Excavator | Earth, Melee | 2/s | Melee | — | — | 24 damage per tick. Digs straight down under this part up to hardness 6, opening the way to lava. | A: Noita Digging Bolt |
 
 ### 4.9 Gale (Wind)
 
@@ -375,10 +375,10 @@ More powerful and leaning towards a build. Price 6 gold.
 
 | ID | Name | Tags | En | CD | Rng | Ext | Effect | SCAMPER |
 |---|---|---|---|---|---|---|---|---|
-| U73 | Ram Spike | Weapon, Melee | 0 | — | — | — | When you ram the enemy, deal 40 damage to the part rammed. | A: CATS Climbing Wheel (damage on contact) |
+| U73 | Ram Spike | Weapon, Melee | 0 | — | — | — | When you ram the enemy, deal 100 damage to the part rammed. | A: CATS Climbing Wheel (damage on contact) |
 | U74 | Booster Rocket | Wind | 3 | 8 | — | — | Launch the chariot forward. | A: CATS Booster |
 | U75 | Pogo Spring | Tricky | 3 | 7 | — | — | Jump. When you land, deal 30 damage to enemy parts underneath. | R: CATS Lifter (lifts you, not them) |
-| U76 | Spiked Wheel | Wheel, Melee | 2/s | — | — | — | A wheel. While driving, it fires as a melee weapon each second, dealing 8 damage to what it touches. | A: CATS Climbing Wheel |
+| U76 | Spiked Wheel | Wheel, Melee | 2/s | — | — | — | A wheel. While driving, it fires as a melee weapon each second, dealing 22 damage to what it touches. | A: CATS Climbing Wheel |
 | U77 | Harpoon | Tricky | 3 | — | — | — | Start of battle: pull both chariots together. | A: CATS Harpoon |
 
 ### 4.15 Last Stand (Defence / Tricky)
@@ -455,7 +455,7 @@ Very strong, usually a build's core. Price 12 gold.
 | ID | Name | Tags | En | CD | Rng | Ext | Effect | SCAMPER |
 |---|---|---|---|---|---|---|---|---|
 | R15 | Meshing Gearbox | Melee, Tricky | 0 | — | S | — | When a neighbouring melee weapon fires, every other neighbouring melee weapon also fires (once per tick). | C: Bazaar Bayonet + melee ticks |
-| R16 | Bloodsaw | Weapon, Melee | 2/s | Melee | — | — | 15 damage per tick, +1 for every tick dealt this battle. | M: Bazaar Rolling Pin (grows per tick) |
+| R16 | Bloodsaw | Weapon, Melee | 2/s | Melee | — | — | 40 damage per tick, +3 for every tick dealt this battle. | M: Bazaar Rolling Pin (grows per tick) |
 | R17 | Grinding Engine | Melee, Stats | 0 | — | S | — | Neighbouring melee weapons cost no energy. | E: continuous energy cost |
 
 ### 5.7 Sniper

@@ -183,8 +183,8 @@ func test_mine_is_laid_and_goes_off_on_its_own_clock() -> void:
 	_complete()
 
 
-# U47: 8 a tick, and while running a 3-wide column straight down under it, 4 cells more a cut.
-func test_excavator_8_a_tick_and_digs_straight_down() -> void:
+# U47: 24 a tick, and while running a 3-wide column straight down under it, 4 cells more a cut.
+func test_excavator_24_a_tick_and_digs_straight_down() -> void:
 	var ctx := await duel([[[7], &"excavator"]], [], 60.0)
 	var excavator := of(ctx, 0, &"excavator")
 	assert_true(excavator != null, "the excavator mounted")
@@ -193,8 +193,8 @@ func test_excavator_8_a_tick_and_digs_straight_down() -> void:
 	var dug := sink(ctx, ChEvent.CELLS_DUG)
 	var before := foe.hp
 	await step(ctx, TICK, false, true)
-	assert_eq(before - foe.hp, 8, "one tick pays 8")
-	assert_eq(_paid(hits, excavator), [8], "8 damage a tick")
+	assert_eq(before - foe.hp, 24, "one tick pays 24")
+	assert_eq(_paid(hits, excavator), [24], "24 damage a tick")
 	# At the brief's cadence (a cut every 0.5 s, 4 cells each) ~3 s reaches the arena floor; this drive
 	# leaves a margin. The floor is measured under the column before the cuts, not named.
 	var anchor := excavator.anchor_world()
