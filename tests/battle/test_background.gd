@@ -8,7 +8,8 @@ const TEXEL := 1.0 / 320.0
 
 
 func test_art_uv_centres_at_rest() -> void:
-	for z in [4.0, 4.5]:
+	assert_eq(ChBackground.REST, Vector2(240, 120), "background rests at 480x240 centre")
+	for z in [3.0, 4.0, 4.5]:
 		var uv := ChBackground.art_uv(Vector2(0.5, 0.5), SCREEN, z, ChBackground.REST, 0.25)
 		assert_near(uv.x, 0.5, 0.0001, "zoom %s x" % z)
 		assert_near(uv.y, 0.5, 0.0001, "zoom %s y" % z)
@@ -27,7 +28,7 @@ func test_pan_snaps_to_whole_texels() -> void:
 func test_layers_wrap_horizontally() -> void:
 	for cam_x in [0.0, 480.0]:
 		for edge in [0.0, 1.0]:
-			var uv := ChBackground.art_uv(Vector2(edge, 0.5), SCREEN, 4.0, Vector2(cam_x, 90), 0.55)
+			var uv := ChBackground.art_uv(Vector2(edge, 0.5), SCREEN, 4.0, Vector2(cam_x, ChBackground.REST.y), 0.55)
 			assert_true(is_finite(uv.x), "cam %s edge %s is finite" % [cam_x, edge])
 			var wrapped := fposmod(uv.x, 1.0)
 			assert_true(wrapped >= 0.0 and wrapped < 1.0, "cam %s edge %s wraps into the art" % [cam_x, edge])

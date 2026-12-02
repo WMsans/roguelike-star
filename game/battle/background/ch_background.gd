@@ -6,7 +6,7 @@ class_name ChBackground extends CanvasLayer
 # samples its art at its own fraction of the camera's travel.
 
 const ART_SIZE := Vector2(320, 180)
-const REST := Vector2(240, 90)  # the arena centre: every layer shows its art centred here
+const REST := Vector2(240, 120)  # the arena centre: every layer shows its art centred here
 
 ## The fraction of camera travel each layer follows: 0 is pinned to the screen, 1 moves with the world.
 @export var speeds := {&"Sky": 0.02, &"Mid": 0.25, &"Front": 0.55}

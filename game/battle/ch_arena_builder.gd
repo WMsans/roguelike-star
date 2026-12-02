@@ -9,13 +9,13 @@ class_name ChArenaBuilder extends RefCounted
 # level only acts when a shot, flame, blast or dig reaches it. The spawns hang 30 cells of air
 # above the surface: a chariot dropped through rock tunnels onto the arena border (measured in
 # Task 9).
-# It lays into ChTest.make_world's arena: Rect2i(0, 0, 480, 180) with arena_border_material &"concrete".
+# It lays into the arena: Rect2i(0, 0, 480, 240) with arena_border_material &"concrete".
 
-const ARENA := Rect2i(0, 0, 480, 180)
-const SURFACE_Y := 110
+const ARENA := Rect2i(0, 0, 480, 240)
+const SURFACE_Y := 170
 const SURFACE_NOISE := 6
 const SURFACE_FREQUENCY := 0.02
-const ROCK_TOP := 125
+const ROCK_TOP := 185
 const SPAWN_LEFT_X := 170
 const SPAWN_RIGHT_X := 309
 const SPAWN_ABOVE := 30

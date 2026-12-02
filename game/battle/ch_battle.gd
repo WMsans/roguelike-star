@@ -22,7 +22,7 @@ signal finished(result: StringName)
 # included. The balance runner samples a fight here; nothing in the game listens.
 signal stepped(ctx: ChBattleContext)
 
-const ARENA := Rect2i(0, 0, 480, 180)
+const ARENA := Rect2i(0, 0, 480, 240)
 const VIEW := Vector2(1280, 720)  # project.godot's viewport: the HUD lays out in these pixels
 const TICK := 1.0 / 60.0  # one 60 fps frame: the delta every part, cooldown and pool counts against
 const LAVA_TICK := 3600  # 60 s of ticks: when the lava sea starts to rise from the pit's floor
@@ -32,7 +32,7 @@ const FIGHT_TICKS := 7200
 const COUNTDOWN_TICKS := 600  # every fight counts down the last 10 s before the lava
 const WORLD_WAIT := 600  # frames the world is given to load before the arena fill starts
 const CAMERA_MARGIN := 48.0  # cells of arena kept beside both chariots when the camera zooms
-const ZOOM_WIDEST := 4.0  # the pull-back bound: its view is 320x180 cells, exactly the pit's height
+const ZOOM_WIDEST := 3.0  # the pull-back bound: its view is ~427x240 cells, matching the pit's height
 # The magnify bound: the pit around a brawl is part of the read, so a fight frames at least a
 # 284x160-cell view rather than filling the screen with two hulls (8.0 here showed 160x90).
 const ZOOM_CLOSEST := 4.5
@@ -314,9 +314,13 @@ func _exit_tree() -> void:
 
 func _arena_landed() -> bool:
 	# The fill's own evidence, per the arena builder's note: an unloaded grid answers 0 cells, so
-	# a fight that found no sand and no rock has nothing to stand on.
+	# an arena with terrain has more than 1000 non-air, non-burning cells.
 	var counts: Dictionary = world.count_materials(ARENA)
-	return counts.get(&"sand", 0) > 0 and counts.get(&"rock", 0) > 0
+	var total := 0
+	for key in counts:
+		if key != &"burning" and key != &"air" and key != &"":
+			total += int(counts[key])
+	return total > 1000
 
 
 func _step(delta: float) -> void:
