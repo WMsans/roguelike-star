@@ -30,6 +30,7 @@ var catalog: ChCatalog = null
 var phase: ChShopPhase = null
 var gold_label: Label = null
 var toggle: Button = null
+var arena_button: Button = null
 var middle: Control = null
 var stage_view: Control = null
 var stage_panel: Control = null  # the wine panel and SHOP plaque behind the row; first child of stage_view
@@ -37,6 +38,7 @@ var stage_rect := Rect2()  # the row's span plus STAGE_PAD, in screen pixels
 var next_button: Button = null
 var bar: ChInventoryBar = null
 var garage: ChGarage = null
+var arena_view: ChArenaPreview = null
 var tooltip: ChPartTooltip = null  # a shelf part card's def, above the stage row while it is hovered
 var _flight_layer: Control = null  # top overlay for lifted pit pieces flying into bar cards
 
@@ -92,6 +94,18 @@ func _init() -> void:
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(middle)
 	add_child(toggle)
+	arena_button = Button.new()
+	arena_button.name = "ArenaButton"
+	arena_button.text = "Arena"
+	arena_button.anchor_top = 0.5
+	arena_button.anchor_bottom = 0.5
+	arena_button.offset_left = 16.0
+	arena_button.offset_right = 126.0
+	arena_button.offset_top = 30.0
+	arena_button.offset_bottom = 74.0
+	arena_button.pressed.connect(_on_arena_toggle)
+	Feedback.attach_button(arena_button)
+	add_child(arena_button)
 	stage_view = Control.new()
 	stage_view.name = "Stage"
 	stage_view.anchor_right = 1.0
@@ -153,6 +167,12 @@ func setup(run_in: ChRun, catalog_in: ChCatalog) -> void:
 	# Any mount, lift or flip changes the inventory, and the bar is the one place that is drawn.
 	garage.changed.connect(bar.refresh)
 	garage.hide()
+	arena_view = ChArenaPreview.new()
+	arena_view.name = "ArenaPreview"
+	middle.add_child(arena_view)
+	# ChMain._show_shop() calls setup() before incrementing run.fight_index, so upcoming is +1.
+	arena_view.setup(run.arena(mini(run.fight_index + 1, ChRun.LAST_INDEX)))
+	arena_view.hide()
 	_render_stage()
 	_refresh_gold()
 	# Stage 1 has no screen of its own: opening the shop is what credits the fight that just ended.
@@ -163,10 +183,30 @@ func _on_toggle() -> void:
 	# The one thing the toggle is allowed to do. The phase, the cards and the garage's build all stay.
 	if stage_view == null or garage == null:
 		return
-	garage.clear_drag_preview()
-	stage_view.visible = not stage_view.visible
-	garage.visible = not stage_view.visible
-	toggle.text = "Shop" if garage.visible else "Garage"
+	_show_mode(&"shop" if garage.visible else &"garage")
+
+
+func _on_arena_toggle() -> void:
+	if stage_view == null or arena_view == null:
+		return
+	_show_mode(&"shop" if arena_view.visible else &"arena")
+
+
+func _show_mode(mode: StringName) -> void:
+	if garage != null:
+		garage.clear_drag_preview()
+	if tooltip != null:
+		tooltip.hide_tooltip()
+	if stage_view != null:
+		stage_view.visible = (mode == &"shop")
+	if garage != null:
+		garage.visible = (mode == &"garage")
+	if arena_view != null:
+		arena_view.visible = (mode == &"arena")
+	if toggle != null:
+		toggle.text = "Shop" if mode == &"garage" else "Garage"
+	if arena_button != null:
+		arena_button.text = "Shop" if mode == &"arena" else "Arena"
 
 
 func _on_option_clicked(index: int) -> void:
