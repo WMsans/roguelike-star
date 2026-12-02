@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ChArenaDef" format=3]
+
+[ext_resource type="Script" path="res://game/data/ch_arena_def.gd" id="1_31tib"]
+
+[resource]
+script = ExtResource("1_31tib")
+id = &"quarry_ramp"
+display_name = "Quarry Ramp"
+tagline = "Blast the buried fuse beneath the slope or drop the quarry sand."
+tier = &"weak"
+blueprint_path = "res://game/data/arenas/quarry_ramp.png"
+spawn_left = Vector2i(70, 170)
+spawn_right = Vector2i(395, 118)

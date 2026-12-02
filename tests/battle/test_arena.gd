@@ -1,10 +1,10 @@
 extends ChTest
 
 # Task 11: the closed pit every fight runs in. ChArenaBuilder.build lays the arena's layers into
-# ChTest's world (arena 480x180, concrete border) and hands back the two spawn points.
+# ChTest's world (arena 480x240, concrete border) and hands back the two spawn points.
 # The fills want a loaded world, so every test is world-backed like Tasks 9/10's.
 
-const ARENA := Rect2i(0, 0, 480, 180)
+const ARENA := Rect2i(0, 0, 480, 240)
 const SPAWN_LEFT_X := 170
 const SPAWN_RIGHT_X := 309
 const ABOVE_SURFACE := 30
@@ -33,22 +33,23 @@ func _spawn_x(spawn: Dictionary, key: String) -> int:
 
 
 func test_walls_concrete_and_indestructible() -> void:
-	var world: PixelWorld = await make_world()
+	var world: PixelWorld = await make_world(ARENA)
 	ChArenaBuilder.build(world, 12345)
 	# Task 2's ruling: a blast wholly inside a solid fill proves nothing about the border, so this
 	# one sits at x = 2, straddling the arena's left edge, under the sand.
 	# explode answers the cells it removed: the blast really has to dig.
-	var removed := world.explode(Vector2i(2, 120), 10, 300)
+	var removed := world.explode(Vector2i(2, 180), 10, 300)
 	assert_true(removed > 0, "the blast at the wall removed cells")
 	# The sim gets two ticks to try to collapse the pit onto the wall.
 	world.step(2)
-	assert_eq(world.get_material_at(Vector2i(-1, 120)), &"concrete", "the left border is still concrete")
+	assert_eq(world.get_material_at(Vector2i(-1, 180)), &"concrete", "the left border is still concrete")
 	world.free()
 	_complete()
 
 
 func test_layers_present() -> void:
-	var world: PixelWorld = await make_world()
+	assert_eq(ChArenaBuilder.ARENA, ARENA, "builder ARENA is 480x240")
+	var world: PixelWorld = await make_world(ARENA)
 	ChArenaBuilder.build(world, 12345)
 	# count_materials keys its counts by material name and always carries the burning key.
 	var counts: Dictionary = world.count_materials(ARENA)
@@ -59,7 +60,7 @@ func test_layers_present() -> void:
 
 
 func test_no_caves() -> void:
-	var world: PixelWorld = await make_world()
+	var world: PixelWorld = await make_world(ARENA)
 	ChArenaBuilder.build(world, 12345)
 	# The pit is packed: from a column's first terrain cell down to the arena floor the only
 	# non-terrain cells are the water and lava pools sunk into it, never air.
@@ -83,7 +84,7 @@ func _air_below(world: PixelWorld, x: int, top: int) -> int:
 
 
 func test_spawns_above_surface() -> void:
-	var world: PixelWorld = await make_world()
+	var world: PixelWorld = await make_world(ARENA)
 	var spawn: Dictionary = ChArenaBuilder.build(world, 12345)
 	var left_x := _spawn_x(spawn, "spawn_left")
 	var right_x := _spawn_x(spawn, "spawn_right")
@@ -108,7 +109,7 @@ func _spawn_y(spawn: Dictionary, key: String) -> int:
 func test_arena_is_mirrored() -> void:
 	# One hand-designed arena, mirrored about x 239.5, so neither side starts with the better ground.
 	for rng_seed in [12345, 7]:
-		var world: PixelWorld = await make_world()
+		var world: PixelWorld = await make_world(ARENA)
 		ChArenaBuilder.build(world, rng_seed)
 		var mismatched := 0
 		for x in range(ChArenaBuilder.MIRROR_X):
@@ -121,7 +122,7 @@ func test_arena_is_mirrored() -> void:
 
 
 func test_set_pieces_present() -> void:
-	var world: PixelWorld = await make_world()
+	var world: PixelWorld = await make_world(ARENA)
 	ChArenaBuilder.build(world, 12345)
 	var counts: Dictionary = world.count_materials(ARENA)
 	assert_true(counts.get(&"tnt", 0) >= 72, "two 6x6 TNT crates (%d cells)" % counts.get(&"tnt", 0))
@@ -141,7 +142,7 @@ func test_set_pieces_present() -> void:
 func test_no_deep_liquid_on_driving_line() -> void:
 	# A chassis floats on liquid it covers (physics.cpp apply_buoyancy), so the driving line never
 	# holds a pool two cells deep from the surface down.
-	var world: PixelWorld = await make_world()
+	var world: PixelWorld = await make_world(ARENA)
 	ChArenaBuilder.build(world, 12345)
 	var deep := []
 	for x in range(140, 341):
@@ -166,7 +167,7 @@ func test_no_deep_liquid_on_driving_line() -> void:
 func test_nothing_explodes_on_its_own() -> void:
 	# Nothing goes off unless a shot, flame, blast or dig reaches it: 600 idle ticks set off no
 	# explosive (the lava stays under its crust, the gunpowder stays cold).
-	var world: PixelWorld = await make_world()
+	var world: PixelWorld = await make_world(ARENA)
 	ChArenaBuilder.build(world, 12345)
 	var went_off := []
 	for i in range(60):
@@ -182,7 +183,7 @@ func test_nothing_explodes_on_its_own() -> void:
 func test_lit_seam_sets_off_its_crate() -> void:
 	# The spec's fuse: a lit seam walks to its TNT crate. A 1-cell blast on the seam's far end
 	# (ChArenaBuilder.FUSE_END, under the spawn) lights it; the chain has to reach the crate.
-	var world: PixelWorld = await make_world()
+	var world: PixelWorld = await make_world(ARENA)
 	ChArenaBuilder.build(world, 12345)
 	world.take_blasts()
 	var end := ChArenaBuilder.FUSE_END
@@ -211,9 +212,9 @@ func _longest_steel_run(world: PixelWorld, half: Rect2i) -> int:
 
 
 func test_arena_has_batteries_steel_and_water() -> void:
-	var world: PixelWorld = await make_world()
+	var world: PixelWorld = await make_world(ARENA)
 	var built: Dictionary = ChArenaBuilder.build(world, 12345)
-	var halves := [Rect2i(0, 0, 240, 180), Rect2i(240, 0, 240, 180)]
+	var halves := [Rect2i(0, 0, 240, ARENA.size.y), Rect2i(240, 0, 240, ARENA.size.y)]
 	for half in halves:
 		var counts: Dictionary = world.count_materials(half)
 		assert_true(counts.get(&"battery", 0) >= 12, "a battery block in %s (%d cells)" % [half, counts.get(&"battery", 0)])
@@ -221,7 +222,7 @@ func test_arena_has_batteries_steel_and_water() -> void:
 		assert_true(_longest_steel_run(world, half) >= 12, "a steel run of 12+ in %s" % half)
 	# A conductor in the fighting area (the driving line, x 140-340) for a part's spark to use: a
 	# steel run of 12+ in each half of it.
-	for half in [Rect2i(140, 0, 100, 180), Rect2i(240, 0, 101, 180)]:
+	for half in [Rect2i(140, 0, 100, ARENA.size.y), Rect2i(240, 0, 101, ARENA.size.y)]:
 		assert_true(_longest_steel_run(world, half) >= 12, "a steel run of 12+ on the driving line in %s" % half)
 	# "batteries" lists the battery rects, whole, and every battery cell sits in one.
 	assert_true("batteries" in built, "the build answers batteries")
@@ -249,7 +250,7 @@ class CountingSparks extends ChSparks:
 
 func test_idle_arena_never_blows() -> void:
 	# The batteries spark every status second; 60 s of that with nobody near sets off nothing.
-	var world: PixelWorld = await make_world()
+	var world: PixelWorld = await make_world(ARENA)
 	var built: Dictionary = ChArenaBuilder.build(world, 12345)
 	var ctx := ChBattleContext.new()
 	ctx.world = world
@@ -277,7 +278,7 @@ func test_idle_arena_never_blows() -> void:
 func test_battery_spark_stays_off_explosives() -> void:
 	# ChSparks.discharge's flood from each battery's cells (shock = false): through touching water
 	# and steel, at most MAX_CELLS. No reached cell is next to an explosive.
-	var world: PixelWorld = await make_world()
+	var world: PixelWorld = await make_world(ARENA)
 	var built: Dictionary = ChArenaBuilder.build(world, 12345)
 	var rects: Array = built.get("batteries", [])
 	assert_true(rects.size() >= 2, "batteries to flood from")
@@ -304,5 +305,18 @@ func test_battery_spark_stays_off_explosives() -> void:
 					touching.append(at)
 		assert_true(queue.size() > rect.size.x * rect.size.y, "%s feeds a conductor" % rect)
 	assert_eq(touching, [], "battery-reached cells next to an explosive")
+	world.free()
+	_complete()
+
+
+func test_ice_persists_at_ambient_and_melts_from_fire() -> void:
+	var world: PixelWorld = await make_world(ARENA)
+	world.fill_rect(Rect2i(98, 104, 10, 2), &"rock")
+	assert_eq(world.fill_rect(Rect2i(100, 100, 6, 4), &"ice"), 24, "6x4 ice block stamped")
+	world.step(60)
+	assert_true(world.count_materials(ARENA).get(&"ice", 0) >= 20, "ice persists at ambient temperature")
+	world.fill_circle(Vector2i(106, 102), 3, &"fire")
+	world.step(60)
+	assert_true(world.count_materials(ARENA).get(&"water", 0) > 0, "fire melts ice into water")
 	world.free()
 	_complete()

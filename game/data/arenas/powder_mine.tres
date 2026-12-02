@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ChArenaDef" format=3]
+
+[ext_resource type="Script" path="res://game/data/ch_arena_def.gd" id="1_x2n4n"]
+
+[resource]
+script = ExtResource("1_x2n4n")
+id = &"powder_mine"
+display_name = "Powder Mine"
+tagline = "Chain-detonate the powder seams or drill straight up through the dirt."
+blueprint_path = "res://game/data/arenas/powder_mine.png"
+spawn_left = Vector2i(55, 156)
+spawn_right = Vector2i(435, 108)
+enemy_perch = Rect2i(395, 70, 80, 75)

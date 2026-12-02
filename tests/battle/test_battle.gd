@@ -148,6 +148,8 @@ func test_camera_close_when_close() -> void:
 
 
 func test_camera_stays_in_arena() -> void:
+	assert_eq(ChBattle.ARENA, Rect2i(0, 0, 480, 240), "battle ARENA is 480x240")
+	assert_near(ChBattle.ZOOM_WIDEST, 3.0, 0.001, "widest zoom is 3.0")
 	# A pair in the pit's bottom-left corner: the view is clamped into the arena, so the camera
 	# never shows the world outside the pit.
 	var frame: Dictionary = ChBattle.camera_frame(Vector2(10, 170), Vector2(30, 170), PAD)
@@ -310,7 +312,7 @@ func test_fight_stops_at_result() -> void:
 # result. The HP is the run's last enemies' size, not a hull the lava has no time to burn.
 func test_lava_decides_a_stalemate() -> void:
 	assert_eq(ChBattle.lava_rect(-1).size.y, 0, "no lava before its tick")
-	assert_eq(ChBattle.lava_rect(0), Rect2i(0, 179, 480, 1), "it starts as the pit's bottom row")
+	assert_eq(ChBattle.lava_rect(0), Rect2i(0, 239, 480, 1), "it starts as the pit's bottom row")
 	assert_eq(ChBattle.lava_rect(1 << 20), ChBattle.ARENA, "and stops at the ceiling")
 	var battle := _battle_scene()
 	battle.pressers = [func(_b, _s): return false, func(_b, _s): return false]
@@ -321,7 +323,7 @@ func test_lava_decides_a_stalemate() -> void:
 	assert_eq(results.size(), 1, "the fight announced exactly one result")
 	assert_true(results[0] in [&"win", &"loss"], "the lava decided it, not a draw")
 	assert_true(battle.ctx.time > FIGHT_SECONDS, "after the lava started")
-	assert_eq(battle.world.get_material_at(Vector2i(240, 178)), &"lava", "and the pit's floor is lava")
+	assert_eq(battle.world.get_material_at(Vector2i(240, 238)), &"lava", "and the pit's floor is lava")
 	assert_true(not battle.ticking, "the loop ended on its own budget")
 	battle.free()
 	_complete()
