@@ -98,8 +98,28 @@ func test_all_seven_arenas_load_and_stamp() -> void:
 			assert_true(def.enemy_perch != Rect2i(), "%s sets enemy_perch" % arena_id)
 			assert_true(def.enemy_perch.has_point(def.spawn_right),
 				"%s enemy_perch %s contains spawn_right %s" % [arena_id, def.enemy_perch, def.spawn_right])
+		if arena_id == &"citadel_steps":
+			_assert_citadel_ramp_intact(world)
 		_free_tracked()
 	_complete()
+
+
+func _assert_citadel_ramp_intact(world: PixelWorld) -> void:
+	# Verify Ramp 1 (x=125..244) rises smoothly without barricades or air gaps under sand.
+	var prev_y := 198
+	for x in range(125, 245):
+		var surf_y := -1
+		for y in range(100, 220):
+			var m: StringName = world.get_material_at(Vector2i(x, y))
+			if m != &"air" and m != &"":
+				surf_y = y
+				break
+		assert_true(surf_y >= 164 and surf_y <= 198, "citadel Ramp 1 x=%d has surface %d" % [x, surf_y])
+		assert_true(surf_y <= prev_y and prev_y - surf_y <= 2,
+			"citadel Ramp 1 x=%d smooth rise (%d -> %d)" % [x, prev_y, surf_y])
+		prev_y = surf_y
+		assert_eq(world.get_material_at(Vector2i(x, surf_y)), &"sand", "citadel Ramp 1 x=%d sand surface" % x)
+		assert_eq(world.get_material_at(Vector2i(x, surf_y + 3)), &"rock", "citadel Ramp 1 x=%d rock support under sand" % x)
 
 
 func test_all_arenas_idle_stable() -> void:
@@ -147,7 +167,7 @@ func test_starter_cutter_traverses_ground_route() -> void:
 		var progress: float = player_x - float(def.spawn_left.x)
 		var gap: float = absf(enemy_x - player_x)
 		assert_true(not battle.player.is_dead(), "%s traversal: player survived" % arena_id)
-		assert_true(progress >= 90.0 or gap <= 50.0,
+		assert_true(progress >= 160.0 or gap <= 50.0,
 			"%s traversal: starter Cutter progressed %.1f cells (x=%.1f, gap=%.1f)" % [
 				arena_id, progress, player_x, gap])
 		battle.free()

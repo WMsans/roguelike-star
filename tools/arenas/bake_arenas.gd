@@ -452,31 +452,31 @@ func _bake_ice_dam() -> Dictionary:
 func _bake_citadel_steps() -> Dictionary:
 	var img := _new_canvas()
 
-	# Tier 1: Courtyard floor (x=0..130, y=194)
-	fill_rect(img, Rect2i(0, 194, 130, 4), &"sand")
-	fill_rect(img, Rect2i(0, 198, 130, HEIGHT - 198), &"rock")
+	# Tier 1: Courtyard floor (x=0..125, y=198)
+	fill_rect(img, Rect2i(0, 198, 125, 4), &"sand")
+	fill_rect(img, Rect2i(0, 202, 125, HEIGHT - 202), &"rock")
 
-	# Ramp 1 -> Tier 2 (x=130..240, y=194->166, ~14.3 deg)
-	draw_ramp(img, 130, 194, 240, 166, &"sand", 3, &"rock", HEIGHT)
+	# Ramp 1 -> Tier 2 (x=125..245, y=198->164, ~15.8 deg), fully supported by rock down to HEIGHT
+	draw_ramp(img, 125, 198, 245, 164, &"sand", 3, &"rock", HEIGHT)
 
-	# Tier 2: Mid terrace (x=240..305, y=166) with wood/rock floor over lower breach tunnel
-	fill_rect(img, Rect2i(240, 206, 240, HEIGHT - 206), &"rock")
-	draw_bridge(img, 240, 305, 166, 4, &"wood")
+	# Tier 2: Mid terrace (x=245..310, y=164) over lower breach tunnel (x>=245, strictly clear of Ramp 1)
+	fill_rect(img, Rect2i(245, 206, 235, HEIGHT - 206), &"rock")
+	draw_bridge(img, 245, 310, 164, 4, &"wood")
 
-	# Ramp 2 -> Tier 3 (x=305..395, y=166->142, ~14.9 deg)
-	draw_ramp(img, 305, 166, 395, 142, &"wood", 4, &"rock", 174)
+	# Ramp 2 -> Tier 3 (x=310..400, y=164->140, ~14.9 deg)
+	draw_ramp(img, 310, 164, 400, 140, &"wood", 4, &"rock", 174)
 
-	# Tier 3: Enemy's upper keep (x=395..479, y=142)
-	draw_bridge(img, 395, 479, 142, 4, &"wood")
-	fill_rect(img, Rect2i(462, 100, 18, 42), &"rock")
+	# Tier 3: Enemy's upper keep (x=400..479, y=140)
+	draw_bridge(img, 400, 479, 140, 4, &"wood")
+	fill_rect(img, Rect2i(462, 100, 18, 40), &"rock")
 
-	# Lower breach tunnel (x=165..450, y=174..205) guarded by destructible wood barricade
-	fill_rect(img, Rect2i(165, 176, 6, 30), &"wood")
-	fill_rect(img, Rect2i(171, 174, 280, 32), &"air")
-	fill_rect(img, Rect2i(210, 180, 75, 26), &"dirt")
+	# Lower breach tunnel (x=245..450, y=174..205) guarded at x=245 by destructible wood barricade
+	fill_rect(img, Rect2i(245, 168, 6, 38), &"wood")
+	fill_rect(img, Rect2i(260, 184, 65, 22), &"dirt")
 	fill_rect(img, Rect2i(395, 198, 45, 8), &"coal")
-	draw_tnt_crate(img, 412, 148, 6)
-	draw_seam(img, 355, 411, func(_x: int) -> int: return 199, &"gunpowder", &"wood", 2)
+	draw_seam(img, 345, 411, func(_x: int) -> int: return 199, &"gunpowder", &"wood", 2)
+	draw_tnt_crate(img, 412, 192, 6)
+	fill_rect(img, Rect2i(412, 144, 6, 48), &"wood")
 
 	# Hanging oil + acid vats over the courtyard & mid terrace
 	draw_vat(img, Rect2i(168, 44, 48, 26), &"rock", &"wood", &"oil", 2, 2)
@@ -491,9 +491,9 @@ func _bake_citadel_steps() -> Dictionary:
 		"Iron Citadel",
 		"Rain the hanging vats on the courtyard or breach the lower barricade.",
 		&"elite",
-		Vector2i(55, 164),
-		Vector2i(430, 112),
-		Rect2i(390, 75, 85, 75))
+		Vector2i(55, 168),
+		Vector2i(430, 110),
+		Rect2i(395, 75, 80, 75))
 	return {"image": img, "def": def}
 
 
