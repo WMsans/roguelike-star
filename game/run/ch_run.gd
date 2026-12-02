@@ -31,6 +31,7 @@ var rerolls_this_shop := 0
 var inventory: ChInventory = null
 var layout: ChChariotLayout = null
 var opponents: Array[StringName] = []  # the ten archetype ids, by fight index
+var arenas: Array[StringName] = []  # the ten arena ids, by fight index
 var modifiers: Dictionary = {}  # fight index -> a modifier StringName; elites and the boss only
 
 
@@ -65,6 +66,7 @@ static func start(seed: int, catalog: ChCatalog) -> ChRun:
 	for index in ELITE_INDEXES + [LAST_INDEX]:
 		run.modifiers[index] = MODIFIERS[run.rng.randi_range(0, MODIFIERS.size() - 1)]
 	run._draw_opponents()
+	run._draw_arenas()
 	return run
 
 
@@ -80,6 +82,81 @@ func _draw_opponents() -> void:
 	for index in LAST_INDEX + 1:
 		var deck: Array = left[tier(index)]
 		opponents.append(deck.pop_at(draw.randi_range(0, deck.size() - 1)))
+
+
+func _draw_arenas() -> void:
+	# Ten escalating arenas (weak -> normal/elite -> boss) with no back-to-back repeats, off its
+	# own rng so existing opponent/shop/modifier streams for a seed do not shift.
+	var draw := RandomNumberGenerator.new()
+	draw.seed = hash([seed, &"arenas"])
+	var by_tier: Dictionary = {}
+	var all := ChArenaDef.load_all()
+	for id: StringName in all:
+		by_tier.get_or_add(all[id].tier, []).append(id)
+	for t in by_tier:
+		by_tier[t].sort()
+
+	arenas.resize(LAST_INDEX + 1)
+	arenas.fill(&"")
+	var weak_pool: Array = _shuffled_ids(by_tier.get(&"weak", []), draw)
+	var normal_pool: Array = _shuffled_ids(by_tier.get(&"normal", []), draw)
+	var elite_pool: Array = _shuffled_ids(by_tier.get(&"elite", []), draw)
+	var boss_pool: Array = _shuffled_ids(by_tier.get(&"boss", []), draw)
+
+	if not weak_pool.is_empty():
+		arenas[0] = weak_pool[0]
+	if not boss_pool.is_empty():
+		arenas[LAST_INDEX] = boss_pool[0]
+
+	# Assign elite fights first so at least one takes an &"elite" arena and all three are distinct.
+	var elite_slots: Array = _shuffled_ids(ELITE_INDEXES, draw)
+	var normal_cursor := 0
+	for slot_idx in elite_slots.size():
+		var fight_idx: int = elite_slots[slot_idx]
+		if slot_idx < elite_pool.size():
+			arenas[fight_idx] = elite_pool[slot_idx]
+		elif normal_cursor < normal_pool.size():
+			arenas[fight_idx] = normal_pool[normal_cursor]
+			normal_cursor += 1
+
+	# Fill remaining normal fights cycling through normal_pool without back-to-back repeats.
+	var deck: Array = normal_pool.slice(normal_cursor)
+	for i in range(1, LAST_INDEX):
+		if arenas[i] != &"":
+			continue
+		var prev: StringName = arenas[i - 1]
+		var next: StringName = arenas[i + 1]
+		var picked := _pick_arena_from_deck(deck, prev, next)
+		if picked == &"":
+			for id in _shuffled_ids(normal_pool, draw):
+				if not deck.has(id):
+					deck.append(id)
+			picked = _pick_arena_from_deck(deck, prev, next)
+		if picked == &"" and not deck.is_empty():
+			picked = deck.pop_front()
+		arenas[i] = picked
+
+
+static func _shuffled_ids(items: Array, rng: RandomNumberGenerator) -> Array:
+	var pool: Array = items.duplicate()
+	var out: Array = []
+	while not pool.is_empty():
+		out.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+	return out
+
+
+static func _pick_arena_from_deck(deck: Array, prev: StringName, next: StringName) -> StringName:
+	for k in deck.size():
+		var candidate: StringName = deck[k]
+		if candidate != prev and candidate != next:
+			return deck.pop_at(k)
+	return &""
+
+
+func arena(index: int) -> ChArenaDef:
+	if index < 0 or index >= arenas.size() or arenas[index] == &"":
+		return null
+	return ResourceLoader.load("%s/%s.tres" % [ChArenaDef.DIR, arenas[index]])
 
 
 static func tier(index: int) -> StringName:

@@ -76,7 +76,8 @@ func _start_battle() -> void:
 	# start() answers once its own loop is over, and `finished` fired just before that, so the screen
 	# is already the result panel by here; nothing is written after this await.
 	await next.start(run.player_layout(), run.enemy_layout(run.fight_index), catalog,
-		run.fight_seed(run.fight_index), run.rules(run.fight_index))
+		run.fight_seed(run.fight_index), run.rules(run.fight_index),
+		run.arena(run.fight_index))
 
 
 func _on_finished(result: StringName, from: ChBattle) -> void:
