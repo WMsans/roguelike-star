@@ -19,6 +19,7 @@ const PERCHED_ARENAS := [
 ]
 
 const SOLID_TERRAIN := [&"rock", &"wood", &"sand", &"dirt", &"steel", &"ice", &"coal", &"tnt", &"concrete", &"obsidian", &"battery"]
+const POWDER_MATERIALS := [&"sand", &"dirt", &"gunpowder"]
 
 
 func _starter_layout() -> ChChariotLayout:
@@ -122,6 +123,33 @@ func _assert_citadel_ramp_intact(world: PixelWorld) -> void:
 		assert_eq(world.get_material_at(Vector2i(x, surf_y + 3)), &"rock", "citadel Ramp 1 x=%d rock support under sand" % x)
 
 
+func _blueprint_stats(img: Image) -> Dictionary:
+	var counts: Dictionary = {}
+	var unsupported := 0
+	var first_pos := Vector2i(-1, -1)
+	var first_mat := &""
+	var w := img.get_width()
+	var h := img.get_height()
+	for y in range(h):
+		for x in range(w):
+			var mat := ChArenaPalette.material_for(img.get_pixel(x, y))
+			if mat != &"" and mat != ChArenaPalette.UNKNOWN:
+				counts[mat] = int(counts.get(mat, 0)) + 1
+			if y < h - 1 and mat in POWDER_MATERIALS:
+				var below := ChArenaPalette.material_for(img.get_pixel(x, y + 1))
+				if below == &"":
+					if unsupported == 0:
+						first_pos = Vector2i(x, y)
+						first_mat = mat
+					unsupported += 1
+	return {
+		"counts": counts,
+		"unsupported_powder": unsupported,
+		"first_pos": first_pos,
+		"first_mat": first_mat,
+	}
+
+
 func test_all_arenas_idle_stable() -> void:
 	var arenas: Dictionary[StringName, ChArenaDef] = ChArenaDef.load_all()
 	assert_eq(arenas.size(), EXPECTED_TIERS.size(), "expected 7 arenas for idle stability")
@@ -130,7 +158,24 @@ func test_all_arenas_idle_stable() -> void:
 		if not arenas.has(arena_id):
 			continue
 		var def: ChArenaDef = arenas[arena_id]
+		var img := Image.load_from_file(ProjectSettings.globalize_path(def.blueprint_path))
+		assert_true(img != null, "%s idle: blueprint loads" % arena_id)
+		var stats := _blueprint_stats(img)
+		assert_eq(stats["unsupported_powder"], 0,
+			"%s idle: zero unsupported powder pixels (found %d, first %s at %s)" % [
+				arena_id, stats["unsupported_powder"], stats["first_mat"], stats["first_pos"]])
+		var bp_counts: Dictionary = stats["counts"]
+
 		var battle := _battle_scene()
+		var blast_events: Array[ChEvent] = []
+		var subscribed := false
+		battle.stepped.connect(func(ctx: ChBattleContext) -> void:
+			if not subscribed and ctx != null and ctx.bus != null:
+				subscribed = true
+				ctx.bus.subscribe(self, ChEvent.EXPLOSION, func(e: ChEvent) -> void:
+					blast_events.append(e)
+				)
+		)
 		battle.drivers = [func(_b, _s): return 0.0, func(_b, _s): return 0.0]
 		battle.pressers = [func(_b, _s): return false, func(_b, _s): return false]
 		battle.holders = [func(_b, _s): return false, func(_b, _s): return false]
@@ -143,6 +188,16 @@ func test_all_arenas_idle_stable() -> void:
 			"%s idle: player took 0 damage (%d/%d)" % [arena_id, battle.player.hp, battle.player.max_hp])
 		assert_eq(battle.enemy.hp, battle.enemy.max_hp,
 			"%s idle: enemy took 0 damage (%d/%d)" % [arena_id, battle.enemy.hp, battle.enemy.max_hp])
+		assert_eq(blast_events.size(), 0, "%s idle: zero explosion events" % arena_id)
+		var world_counts: Dictionary = battle.ctx.world.count_materials(ChArenaBuilder.ARENA)
+		for transient_mat: StringName in [&"fire", &"smoke", &"steam"]:
+			assert_eq(int(world_counts.get(transient_mat, 0)), 0,
+				"%s idle: zero %s cells created" % [arena_id, transient_mat])
+		assert_eq(int(world_counts.get(&"tnt", 0)), int(bp_counts.get(&"tnt", 0)),
+			"%s idle: all tnt intact" % arena_id)
+		assert_eq(int(world_counts.get(&"gunpowder", 0)), int(bp_counts.get(&"gunpowder", 0)),
+			"%s idle: all gunpowder intact" % arena_id)
+		battle.ctx.bus.unsubscribe_all(self)
 		battle.free()
 	_complete()
 

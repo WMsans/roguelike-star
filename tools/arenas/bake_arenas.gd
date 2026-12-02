@@ -329,7 +329,7 @@ func _bake_acid_foundry() -> Dictionary:
 	fill_rect(img, Rect2i(365, 206, 45, 6), &"coal")
 	draw_tnt_crate(img, 382, 140, 6)
 	# Breach tunnel from ramp base into undercroft (filled with dirt + wood hatch, flush to pillar)
-	fill_rect(img, Rect2i(225, 182, 115, 28), &"dirt")
+	fill_rect(img, Rect2i(225, 182, 115, 30), &"dirt")
 	fill_rect(img, Rect2i(220, 182, 5, 28), &"wood")
 
 	# Hanging rock acid vats (acid does NOT dissolve rock!)
@@ -474,9 +474,9 @@ func _bake_citadel_steps() -> Dictionary:
 	fill_rect(img, Rect2i(245, 168, 6, 38), &"wood")
 	fill_rect(img, Rect2i(260, 184, 65, 22), &"dirt")
 	fill_rect(img, Rect2i(395, 198, 45, 8), &"coal")
-	draw_seam(img, 345, 411, func(_x: int) -> int: return 199, &"gunpowder", &"wood", 2)
-	draw_tnt_crate(img, 412, 192, 6)
-	fill_rect(img, Rect2i(412, 144, 6, 48), &"wood")
+	draw_seam(img, 345, 411, func(_x: int) -> int: return 203, &"gunpowder", &"wood", 2)
+	draw_tnt_crate(img, 412, 200, 6)
+	fill_rect(img, Rect2i(412, 144, 6, 56), &"wood")
 
 	# Hanging oil + acid vats over the courtyard & mid terrace
 	draw_vat(img, Rect2i(168, 44, 48, 26), &"rock", &"wood", &"oil", 2, 2)
