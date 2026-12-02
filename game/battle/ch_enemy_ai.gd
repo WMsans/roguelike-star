@@ -89,6 +89,22 @@ static func decide(self_x: float, target_x: float, preferred_range: float,
 		return 0.0
 	return -1.0 if dx < 0.0 else 1.0
 
+
+static func clamp_perch(drive: float, self_pos: Vector2, target_pos: Vector2,
+		own_half_width: float, perch: Rect2i) -> float:
+	# Keeps a perched enemy from driving off its own ledge/bridge when the player is outside the
+	# perch. Uses 2D containment so a fallen enemy (below the perch) or an enemy whose target
+	# has boarded the perch is immediately released.
+	if perch.size == Vector2i.ZERO or not perch.has_point(Vector2i(self_pos)) \
+			or perch.has_point(Vector2i(target_pos)):
+		return drive
+	var edge_pad := own_half_width + 8.0
+	if drive < 0.0 and self_pos.x <= perch.position.x + edge_pad:
+		return 0.0
+	if drive > 0.0 and self_pos.x >= perch.end.x - edge_pad:
+		return 0.0
+	return drive
+
 # The enemy's finger. The share of the ready volley's cost the pool must hold before the enemy
 # spends it on a target in reach: below it a press would fire only the cheap part of the volley
 # (try_pay skips what it cannot afford), above it the wait costs more than the shots it saves.

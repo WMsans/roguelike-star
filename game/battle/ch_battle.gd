@@ -53,6 +53,7 @@ var world: PixelWorld = null
 var player: ChChariotRuntime = null  # side 0
 var enemy: ChChariotRuntime = null  # side 1
 var ai: ChEnemyAI = null  # the enemy's drive decision
+var enemy_perch := Rect2i()  # arena-defined 2D perch bounds that keep side 1 from driving off a ledge
 var camera: Camera2D = null
 var pcam: PhantomCamera2D = null  # the live shot: the host under $Camera drives it from here
 var hud: ChBattleHud = null  # the HUD itself, a Control under the $HUD CanvasLayer
@@ -157,6 +158,7 @@ func start(player_layout: ChChariotLayout, enemy_layout: ChChariotLayout,
 	Feedback.bind_shake($Shake)
 	Feedback.bind_world(world, self)
 	var spawn: Dictionary = ChArenaBuilder.build(world, seed, arena)
+	enemy_perch = spawn.get("enemy_perch", Rect2i())
 	if not spawn.has("spawn_left") or not spawn.has("spawn_right") or not _arena_landed():
 		# fill_rect answers 0 cells for a grid that never loaded, so the counts are the arena's own
 		# evidence; a push_error alone would let the chariots fall through nothing.
@@ -401,8 +403,12 @@ func ai_drive(side: int, style: StringName = &"") -> float:
 	var at := me.chassis.global_position.x
 	var to := other.chassis.global_position.x
 	var closing := maxf(0.0, me.chassis.linear_velocity.x * signf(to - at))
-	return ai.decide(at, to, ai.reach(me, at, _half_width(me)), _half_width(me), _half_width(other),
+	var d := ai.decide(at, to, ai.reach(me, at, _half_width(me)), _half_width(me), _half_width(other),
 		style if style != &"" else me.style(), closing * ChEnemyAI.COAST_SECONDS)
+	if side == 1:
+		return ChEnemyAI.clamp_perch(d, me.chassis.global_position, other.chassis.global_position,
+			_half_width(me), enemy_perch)
+	return d
 
 
 func ai_press(side: int) -> bool:
