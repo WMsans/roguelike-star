@@ -32,6 +32,12 @@ const POOL_W := 20
 const POOL_DEPTH := 6  # sand over the steel lid, out of a wheel's sample like the lava
 const RAIL_X := 210  # the driving-line steel rail's left edge (left half), over the lava's outer end
 const RAIL_W := 14
+const _CARDINAL_DIRS: Array[Vector2i] = [
+	Vector2i.RIGHT,
+	Vector2i.LEFT,
+	Vector2i.DOWN,
+	Vector2i.UP,
+]
 
 
 static func _surface(rng_seed: int) -> Array[int]:
@@ -65,7 +71,123 @@ static func _both(world: PixelWorld, rect: Rect2i, material: StringName) -> void
 	_replace(world, Rect2i(_mirror(rect.end.x - 1), rect.position.y, rect.size.x, rect.size.y), material)
 
 
-static func build(world: PixelWorld, rng_seed: int) -> Dictionary:
+static func build(world: PixelWorld, rng_seed: int, arena: ChArenaDef = null) -> Dictionary:
+	if arena != null:
+		return build_from_image(world, _load_blueprint_image(arena.blueprint_path), arena)
+	return _build_procedural(world, rng_seed)
+
+
+static func _load_blueprint_image(path: String) -> Image:
+	# Unpacked blueprints load straight from disk; packed builds fall back to ResourceLoader.
+	if path == "":
+		return null
+	var global_path := ProjectSettings.globalize_path(path)
+	if FileAccess.file_exists(global_path):
+		var img := Image.load_from_file(global_path)
+		if img != null:
+			return img
+	if ResourceLoader.exists(path):
+		var res := ResourceLoader.load(path)
+		if res is Texture2D:
+			return res.get_image()
+		if res is Image:
+			return res
+	return null
+
+
+static func build_from_image(world: PixelWorld, img: Image, arena: ChArenaDef) -> Dictionary:
+	# Stamp a 480x240 blueprint PNG into world as horizontal material spans and extract 4-connected
+	# battery cluster bounding rects.
+	if arena == null:
+		push_error("ChArenaBuilder.build_from_image: arena is null")
+		return {}
+	if img == null or img.get_size() != ARENA.size:
+		var got := Vector2i.ZERO if img == null else img.get_size()
+		push_error("ChArenaBuilder: blueprint %s has size %s, expected %s" % [
+			arena.blueprint_path, got, ARENA.size])
+		return {}
+	if img.is_compressed():
+		img.decompress()
+
+	var width := ARENA.size.x
+	var height := ARENA.size.y
+	var span_rects: Array[Rect2i] = []
+	var span_mats: Array[StringName] = []
+	var battery_grid := PackedByteArray()
+	battery_grid.resize(width * height)
+	var battery_cells: Array[Vector2i] = []
+
+	for y in range(height):
+		var run_mat := &""
+		var run_start := 0
+		for x in range(width):
+			var color := img.get_pixel(x, y)
+			var mat := ChArenaPalette.material_for(color)
+			if mat == ChArenaPalette.UNKNOWN:
+				push_error("ChArenaBuilder: unknown palette color #%s at (%d, %d) in %s" % [
+					color.to_html(true), x, y, arena.blueprint_path])
+				return {}
+			if mat == &"battery":
+				battery_grid[y * width + x] = 1
+				battery_cells.append(Vector2i(x, y))
+			if mat != run_mat:
+				if run_mat != &"":
+					span_rects.append(Rect2i(run_start, y, x - run_start, 1))
+					span_mats.append(run_mat)
+				run_mat = mat
+				run_start = x
+		if run_mat != &"":
+			span_rects.append(Rect2i(run_start, y, width - run_start, 1))
+			span_mats.append(run_mat)
+
+	for i in range(span_rects.size()):
+		_replace(world, span_rects[i], span_mats[i])
+
+	var batteries := _extract_battery_rects(battery_grid, battery_cells, width, height)
+	return {
+		"spawn_left": Vector2(arena.spawn_left),
+		"spawn_right": Vector2(arena.spawn_right),
+		"batteries": batteries,
+		"enemy_perch": arena.enemy_perch,
+	}
+
+
+static func _extract_battery_rects(battery_grid: PackedByteArray, battery_cells: Array[Vector2i],
+		width: int, height: int) -> Array[Rect2i]:
+	# 4-connected BFS over all battery pixels to yield each cluster's bounding Rect2i.
+	var batteries: Array[Rect2i] = []
+	for seed_cell in battery_cells:
+		var seed_idx := seed_cell.y * width + seed_cell.x
+		if battery_grid[seed_idx] == 0:
+			continue
+		battery_grid[seed_idx] = 0
+		var min_x := seed_cell.x
+		var max_x := seed_cell.x
+		var min_y := seed_cell.y
+		var max_y := seed_cell.y
+		var queue: Array[Vector2i] = [seed_cell]
+		var head := 0
+		while head < queue.size():
+			var at := queue[head]
+			head += 1
+			for d in _CARDINAL_DIRS:
+				var nxt := at + d
+				if nxt.x < 0 or nxt.x >= width or nxt.y < 0 or nxt.y >= height:
+					continue
+				var idx := nxt.y * width + nxt.x
+				if battery_grid[idx] == 0:
+					continue
+				battery_grid[idx] = 0
+				queue.append(nxt)
+				min_x = mini(min_x, nxt.x)
+				max_x = maxi(max_x, nxt.x)
+				min_y = mini(min_y, nxt.y)
+				max_y = maxi(max_y, nxt.y)
+		batteries.append(Rect2i(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1))
+	return batteries
+
+
+static func _build_procedural(world: PixelWorld, rng_seed: int) -> Dictionary:
 	var surface := _surface(rng_seed)
 	# Sand packs each column from its surface cell down to the rock band, rock fills the rest of the
 	# way to the floor, and every cell either has to be written: unwritten ground is air, and air
@@ -168,4 +290,5 @@ static func build(world: PixelWorld, rng_seed: int) -> Dictionary:
 		"spawn_left": Vector2(SPAWN_LEFT_X, surface[SPAWN_LEFT_X] - SPAWN_ABOVE),
 		"spawn_right": Vector2(SPAWN_RIGHT_X, surface[SPAWN_RIGHT_X] - SPAWN_ABOVE),
 		"batteries": [battery, Rect2i(_mirror(battery.end.x - 1), battery.position.y, battery.size.x, battery.size.y)] as Array[Rect2i],
+		"enemy_perch": Rect2i(),
 	}

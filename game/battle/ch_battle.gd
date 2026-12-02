@@ -131,7 +131,8 @@ func _build_hud() -> void:
 
 
 func start(player_layout: ChChariotLayout, enemy_layout: ChChariotLayout,
-	catalog: ChCatalog, seed: int, rules: ChFightRules = null) -> void:
+	catalog: ChCatalog, seed: int, rules: ChFightRules = null,
+	arena: ChArenaDef = null) -> void:
 	# The whole fight, once: arena, two builds, the setup calls every behaviour subscribes on, then
 	# the ticks. The ticks stop at the result, and a fight nobody dies in stops at its own budget, so
 	# `finished` follows an ended fight rather than announcing a result mid-fight.
@@ -155,7 +156,7 @@ func start(player_layout: ChChariotLayout, enemy_layout: ChChariotLayout,
 	# routing Task 5's particle path reads. _exit_tree unbinds both.
 	Feedback.bind_shake($Shake)
 	Feedback.bind_world(world, self)
-	var spawn: Dictionary = ChArenaBuilder.build(world, seed)
+	var spawn: Dictionary = ChArenaBuilder.build(world, seed, arena)
 	if not spawn.has("spawn_left") or not spawn.has("spawn_right") or not _arena_landed():
 		# fill_rect answers 0 cells for a grid that never loaded, so the counts are the arena's own
 		# evidence; a push_error alone would let the chariots fall through nothing.
