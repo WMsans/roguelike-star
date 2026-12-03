@@ -9,5 +9,5 @@ display_name = "Quarry Ramp"
 tagline = "Blast the buried fuse beneath the slope or drop the quarry sand."
 tier = &"weak"
 blueprint_path = "res://game/data/arenas/quarry_ramp.png"
-spawn_left = Vector2i(70, 170)
+spawn_left = Vector2i(70, 169)
 spawn_right = Vector2i(395, 118)

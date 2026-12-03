@@ -106,7 +106,8 @@ func test_all_seven_arenas_load_and_stamp() -> void:
 
 
 func _assert_citadel_ramp_intact(world: PixelWorld) -> void:
-	# Verify Ramp 1 (x=125..244) rises smoothly without barricades or air gaps under sand.
+	# Ramp 1 is sculpted, so it no longer has to be monotonic: it must stay between the courtyard and
+	# the terrace, step no more than a cell per column, and keep its sand surface on rock.
 	var prev_y := 198
 	for x in range(125, 245):
 		var surf_y := -1
@@ -115,9 +116,9 @@ func _assert_citadel_ramp_intact(world: PixelWorld) -> void:
 			if m != &"air" and m != &"":
 				surf_y = y
 				break
-		assert_true(surf_y >= 164 and surf_y <= 198, "citadel Ramp 1 x=%d has surface %d" % [x, surf_y])
-		assert_true(surf_y <= prev_y and prev_y - surf_y <= 2,
-			"citadel Ramp 1 x=%d smooth rise (%d -> %d)" % [x, prev_y, surf_y])
+		assert_true(surf_y >= 160 and surf_y <= 200, "citadel Ramp 1 x=%d has surface %d" % [x, surf_y])
+		assert_true(absi(surf_y - prev_y) <= 1,
+			"citadel Ramp 1 x=%d steps at most a cell (%d -> %d)" % [x, prev_y, surf_y])
 		prev_y = surf_y
 		assert_eq(world.get_material_at(Vector2i(x, surf_y)), &"sand", "citadel Ramp 1 x=%d sand surface" % x)
 		assert_eq(world.get_material_at(Vector2i(x, surf_y + 3)), &"rock", "citadel Ramp 1 x=%d rock support under sand" % x)

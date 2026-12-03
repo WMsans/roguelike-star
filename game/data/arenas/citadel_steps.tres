@@ -9,6 +9,6 @@ display_name = "Iron Citadel"
 tagline = "Rain the hanging vats on the courtyard or breach the lower barricade."
 tier = &"elite"
 blueprint_path = "res://game/data/arenas/citadel_steps.png"
-spawn_left = Vector2i(55, 168)
+spawn_left = Vector2i(55, 169)
 spawn_right = Vector2i(430, 110)
 enemy_perch = Rect2i(395, 75, 80, 75)

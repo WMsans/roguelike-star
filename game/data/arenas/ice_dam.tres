@@ -9,4 +9,4 @@ display_name = "The Ice Dam"
 tagline = "Melt the suspended reservoir to flood the electrified basin."
 blueprint_path = "res://game/data/arenas/ice_dam.png"
 spawn_left = Vector2i(60, 146)
-spawn_right = Vector2i(420, 144)
+spawn_right = Vector2i(420, 141)

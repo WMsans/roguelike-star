@@ -8,6 +8,6 @@ id = &"acid_foundry"
 display_name = "Acid Foundry"
 tagline = "Crack the overhead acid vats or collapse the foundry undercroft."
 blueprint_path = "res://game/data/arenas/acid_foundry.png"
-spawn_left = Vector2i(65, 156)
+spawn_left = Vector2i(65, 158)
 spawn_right = Vector2i(420, 102)
 enemy_perch = Rect2i(325, 65, 150, 75)
