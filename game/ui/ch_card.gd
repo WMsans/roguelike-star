@@ -79,6 +79,17 @@ func _ready() -> void:
 	_last_global = global_position
 
 
+func deal_from(offset_in: Vector2, tilt_in := 0.0) -> void:
+	# Seeds the card's own follow springs so it flies into its layout rect without moving the rect
+	# itself or fighting containers/hover/drag.
+	_follow_x.value = offset_in.x
+	_follow_y.value = offset_in.y
+	_follow_tilt.value = tilt_in
+	offset = offset_in
+	tilt = tilt_in
+	queue_redraw()
+
+
 func _process(delta: float) -> void:
 	advance(delta)
 

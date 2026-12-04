@@ -98,6 +98,7 @@ void PixelWorld::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_color_at", "pos"), &PixelWorld::get_color_at);
 	ClassDB::bind_method(D_METHOD("fill_rect", "rect", "material"), &PixelWorld::fill_rect);
 	ClassDB::bind_method(D_METHOD("fill_circle", "center", "radius", "material"), &PixelWorld::fill_circle);
+	ClassDB::bind_method(D_METHOD("crumble_to_sand", "rect", "material"), &PixelWorld::crumble_to_sand, DEFVAL(StringName("sand")));
 	ClassDB::bind_method(D_METHOD("count_materials", "rect"), &PixelWorld::count_materials);
 	ClassDB::bind_method(D_METHOD("step", "ticks"), &PixelWorld::step);
 	ClassDB::bind_method(D_METHOD("is_chunk_loaded", "chunk"), &PixelWorld::is_chunk_loaded);
@@ -1163,6 +1164,24 @@ int PixelWorld::fill_circle(const Vector2i &p_center, int p_radius, const String
 		for (int dx = -p_radius; dx <= p_radius; ++dx)
 			if (dx * dx + dy * dy <= radius_squared && grid->set(p_center.x + dx, p_center.y + dy, id)) ++written;
 	return written;
+}
+
+int PixelWorld::crumble_to_sand(const Rect2i &p_rect, const StringName &p_material) {
+	if (!grid) return 0;
+	const MatId target = material_id(p_material);
+	if (target == NO_MAT) return 0;
+
+	int converted = 0;
+	for (int y = p_rect.position.y; y < p_rect.position.y + p_rect.size.y; ++y) {
+		for (int x = p_rect.position.x; x < p_rect.position.x + p_rect.size.x; ++x) {
+			Cell cell{};
+			if (!grid->get(x, y, cell)) continue;
+			if (cell.mat == MAT_AIR || cell.mat >= table.size()) continue;
+			if (table.get(cell.mat).cls != MatClass::Solid) continue;
+			if (grid->set(x, y, target)) ++converted;
+		}
+	}
+	return converted;
 }
 
 Dictionary PixelWorld::count_materials(const Rect2i &p_rect) const {

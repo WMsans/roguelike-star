@@ -37,6 +37,11 @@ const ZOOM_WIDEST := 3.0  # the pull-back bound: its view is ~427x240 cells, mat
 # 284x160-cell view rather than filling the screen with two hulls (8.0 here showed 160x90).
 const ZOOM_CLOSEST := 4.5
 const CAMERA_EASE := 0.15  # the share of the remaining gap the camera covers per fight tick
+const ENTER_PAN_Y := 120.0
+const ENTER_TIME := 0.40
+const HUD_ENTER_TIME := 0.18
+const EXIT_PAN_Y := 140.0
+const EXIT_TIME := 0.45
 const READY_GLOW := Color(2.4, 2.0, 0.6)  # above 1 on purpose: the battle's hdr_2d lets an HDR modulate bloom
 const READY_PULSE_HZ := 2.0  # the glow breathes at this rate so it reads as live, not as paint
 # The bright look. The world's light overlay multiplies the whole lit area, sky included, so a full
@@ -198,6 +203,10 @@ func start(player_layout: ChChariotLayout, enemy_layout: ChChariotLayout,
 	feedback = ChBattleFeedback.new(ctx, hud)
 	feedback.subscribe()
 	status_fx = ChStatusFx.new(world, seed)
+	if ChTransitions.is_enabled(self):
+		await play_enter_transition()
+		if not is_instance_valid(self) or not is_inside_tree():
+			return
 	# CONTRACT: `finished` is the fight's end, not an announcement made while it runs. It fires once,
 	# from the last statement of start() on every leg, with `ticking` false - the loop has stopped, or
 	# never started - so a listener may free this node on any later frame: there is no suspended
@@ -453,6 +462,91 @@ func _player_drive() -> float:
 func _hud_tick() -> void:
 	# The HUD reads the fight's numbers.
 	hud.show_state(player, enemy, ctx.volley_cost(player))
+
+
+func _opening_camera_frame() -> Dictionary:
+	var pad := Vector2(maxf(hull_box(player).size.x, hull_box(enemy).size.x),
+		maxf(hull_box(player).size.y, hull_box(enemy).size.y)) * 0.5
+	pad += Vector2(CAMERA_MARGIN, CAMERA_MARGIN)
+	return camera_frame(player.chassis.global_position, enemy.chassis.global_position, pad)
+
+
+func _set_camera_immediate(at: Vector2, zoom: float) -> void:
+	if pcam != null and is_instance_valid(pcam):
+		pcam.global_position = at
+		pcam.zoom = Vector2(zoom, zoom)
+	if camera != null and is_instance_valid(camera):
+		camera.global_position = at
+		camera.zoom = Vector2(zoom, zoom)
+
+
+func play_enter_transition() -> void:
+	if not ChTransitions.is_enabled(self) or world == null or not is_instance_valid(world):
+		return
+	if not _alive(player) or not _alive(enemy):
+		return
+	world.simulating = false
+	if hud != null:
+		hud.visible = false
+	# Temporarily clear the bottom concrete border AND ceiling concrete while sim is paused so
+	# panning from below and the TRANS_BACK overshoot at the top both show open sky + parallax.
+	world.fill_rect(Rect2i(ARENA.position.x, ARENA.end.y, ARENA.size.x, 16), &"air")
+	world.fill_rect(Rect2i(ARENA.position.x, -64, ARENA.size.x, 64), &"air")
+	var want := _opening_camera_frame()
+	var target_at: Vector2 = want["at"]
+	var zoom := float(want["zoom"])
+	_set_camera_immediate(target_at + Vector2(0.0, ENTER_PAN_Y), zoom)
+	var tween := create_tween()
+	tween.tween_method(func(y: float) -> void:
+		if not is_instance_valid(self):
+			return
+		_set_camera_immediate(Vector2(target_at.x, y), zoom)
+	, target_at.y + ENTER_PAN_Y, target_at.y, ENTER_TIME) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await tween.finished
+	if not is_instance_valid(self) or not is_inside_tree() or not is_instance_valid(world):
+		return
+	_set_camera_immediate(target_at, zoom)
+	world.fill_rect(Rect2i(ARENA.position.x, ARENA.end.y, ARENA.size.x, 16), &"concrete")
+	world.fill_rect(Rect2i(ARENA.position.x, -64, ARENA.size.x, 64), &"concrete")
+	_camera_primed = true
+	world.simulating = true
+	if hud != null and is_instance_valid(hud):
+		hud.visible = true
+		hud.modulate.a = 0.0
+		var rest_y := hud.position.y
+		hud.position.y = rest_y - 24.0
+		var hud_tween := create_tween()
+		hud_tween.set_parallel(true)
+		hud_tween.tween_property(hud, ^"modulate:a", 1.0, HUD_ENTER_TIME) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		hud_tween.tween_property(hud, ^"position:y", rest_y, HUD_ENTER_TIME) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func play_exit_transition() -> void:
+	if not ChTransitions.is_enabled(self) or world == null or not is_instance_valid(world):
+		return
+	# Clear the out-of-arena concrete ceiling so panning upward reveals open sky + parallax.
+	world.fill_rect(Rect2i(ARENA.position.x, -192, ARENA.size.x, 192), &"air")
+	world.crumble_to_sand(ARENA, &"sand")
+	world.fill_rect(Rect2i(ARENA.position.x, ARENA.end.y, ARENA.size.x, 16), &"air")
+	world.simulating = true
+	var start_at := pcam.global_position if pcam != null and is_instance_valid(pcam) else ChBackground.REST
+	var zoom := maxf(pcam.zoom.x if pcam != null and is_instance_valid(pcam) else ZOOM_WIDEST, ZOOM_WIDEST)
+	var drain_rect := Rect2i(ARENA.position.x, ARENA.end.y + 4, ARENA.size.x, 12)
+	var tween := create_tween()
+	tween.tween_method(func(y: float) -> void:
+		if not is_instance_valid(self) or not is_instance_valid(world):
+			return
+		world.fill_rect(drain_rect, &"air")
+		_set_camera_immediate(Vector2(start_at.x, y), zoom)
+	, start_at.y, start_at.y - EXIT_PAN_Y, EXIT_TIME) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	await tween.finished
+	if not is_instance_valid(self) or not is_instance_valid(world):
+		return
+	world.simulating = false
 
 
 func _camera_at() -> void:

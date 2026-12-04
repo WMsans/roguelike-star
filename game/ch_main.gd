@@ -18,6 +18,7 @@ var result_panel: ChResultPanel = null
 var _panel_layer: CanvasLayer = null  # what the shop and the result panel are drawn on: see _init
 var screen: StringName = &""  # what this node is showing: fight, result or shop
 var _result := &""  # what the panel is showing, which the back button branches on
+var _transitioning := false
 
 
 func _init() -> void:
@@ -48,7 +49,7 @@ func _show_shop() -> void:
 	# screen exists, so the reward paid is the one that fight earned.
 	var next := ChShopScreen.new()
 	shop = next
-	next.fight_requested.connect(_start_battle)
+	next.fight_requested.connect(_on_fight_requested)
 	# Added before setup: the screen and its bar anchor themselves to the viewport on _ready, so their
 	# rects are final and the bar's slots sit at their real screen points.
 	_panel_layer.add_child(next)
@@ -98,8 +99,6 @@ func _on_finished(result: StringName, from: ChBattle) -> void:
 		return
 	# The HUD is a CanvasLayer above the fight's own nodes, so it would keep drawing the last HP of a
 	# fight nobody can act on any more; the result screen is the panel alone.
-	if from.hud != null:
-		from.hud.visible = false
 	_result = result
 	# A win is a run event before it is a screen: every owned part hears it, whether the shop comes
 	# next or the run is over (U64's Piggy Bank banks its +1 sell value here).
@@ -110,7 +109,79 @@ func _on_finished(result: StringName, from: ChBattle) -> void:
 	# The run's last fight is the run itself won, which a bare &"win" cannot name.
 	result_panel.show_result(result, run.is_last(run.fight_index))
 	result_panel.back_pressed.connect(_on_back_pressed)
-	_panel_layer.add_child(result_panel)
+	if not ChTransitions.is_enabled(self):
+		if from.hud != null:
+			from.hud.visible = false
+		_panel_layer.add_child(result_panel)
+		return
+	_enter_result_animated(from, result_panel)
+
+
+func _enter_result_animated(from: ChBattle, panel: ChResultPanel) -> void:
+	await get_tree().create_timer(0.15).timeout
+	if not is_instance_valid(self) or not is_inside_tree() or not is_instance_valid(panel) or panel != result_panel:
+		return
+	if is_instance_valid(from) and from.hud != null and is_instance_valid(from.hud):
+		var hud_tween := create_tween()
+		hud_tween.tween_property(from.hud, ^"modulate:a", 0.0, 0.15) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		await hud_tween.finished
+		if is_instance_valid(from) and from.hud != null and is_instance_valid(from.hud):
+			from.hud.visible = false
+	if not is_instance_valid(self) or not is_inside_tree() or not is_instance_valid(panel) or panel != result_panel:
+		return
+	_panel_layer.add_child(panel)
+	await panel.play_enter_transition()
+
+
+func _on_fight_requested() -> void:
+	if _transitioning:
+		return
+	if not ChTransitions.is_enabled(self):
+		_start_battle()
+		return
+	_fight_requested_animated()
+
+
+func _fight_requested_animated() -> void:
+	_transitioning = true
+	var outgoing_shop := shop
+	shop = null
+	# Instantiate the incoming battle underneath the exiting shop (which sits on _panel_layer
+	# layer 2) so ChBackdrop fades out directly onto ChBackground sky + parallax drop-in rather
+	# than empty grey viewport clear color.
+	screen = &"fight"
+	if result_panel != null and is_instance_valid(result_panel):
+		result_panel.queue_free()
+		result_panel = null
+	if battle != null and is_instance_valid(battle):
+		battle.free()
+		battle = null
+	var next: ChBattle = ResourceLoader.load(BATTLE).instantiate()
+	battle = next
+	next.finished.connect(func(result: StringName) -> void: _on_finished(result, next))
+	add_child(next)
+	if outgoing_shop != null and is_instance_valid(outgoing_shop) and outgoing_shop.is_inside_tree():
+		var shop_exit_done := [false]
+		var run_shop_exit := func() -> void:
+			await outgoing_shop.play_exit_transition()
+			shop_exit_done[0] = true
+		run_shop_exit.call()
+		while not shop_exit_done[0] and is_instance_valid(self) and is_inside_tree() \
+				and is_instance_valid(outgoing_shop) and outgoing_shop.is_inside_tree():
+			await get_tree().process_frame
+	if is_instance_valid(outgoing_shop):
+		if outgoing_shop.get_parent() != null:
+			outgoing_shop.get_parent().remove_child(outgoing_shop)
+		outgoing_shop.queue_free()
+	if not is_instance_valid(self) or not is_inside_tree():
+		return
+	_transitioning = false
+	if not is_instance_valid(next) or next != battle:
+		return
+	await next.start(run.player_layout(), run.enemy_layout(run.fight_index), catalog,
+		run.fight_seed(run.fight_index), run.rules(run.fight_index),
+		run.arena(run.fight_index))
 
 
 func _on_back_pressed() -> void:
@@ -120,20 +191,101 @@ func _on_back_pressed() -> void:
 	# than freed (freeing a Button from inside its own `pressed` signal is not safe), so its signal is
 	# still connected when that press arrives. Every leg below sets `screen` before it returns, so the
 	# second press finds a different screen and is a no-op.
-	if screen != &"result":
+	if screen != &"result" or _transitioning:
 		return
+	if not ChTransitions.is_enabled(self):
+		var ends_run := result_panel != null and result_panel.ends_run
+		var result := _result
+		_result = &""
+		if result_panel != null:
+			result_panel.queue_free()
+			result_panel = null
+		if ends_run:
+			_new_run()
+		elif result == &"aborted":
+			_start_battle()
+		else:
+			_show_shop()
+		return
+	_back_pressed_animated()
+
+
+func _back_pressed_animated() -> void:
+	_transitioning = true
 	var ends_run := result_panel != null and result_panel.ends_run
 	var result := _result
 	_result = &""
-	if result_panel != null:
-		result_panel.queue_free()
-		result_panel = null
-	if ends_run:
-		_new_run()
-	elif result == &"aborted":
-		_start_battle()
+	var panel := result_panel
+	var old_battle := battle
+	await ChTransitions.click_beat(self)
+	if not is_instance_valid(self) or not is_inside_tree():
+		return
+	var panel_exit_done := [false]
+	if panel != null and is_instance_valid(panel) and panel.is_inside_tree():
+		var run_panel_exit := func() -> void:
+			await panel.play_exit_transition()
+			panel_exit_done[0] = true
+		run_panel_exit.call()
 	else:
-		_show_shop()
+		panel_exit_done[0] = true
+	var battle_exit_done := [false]
+	if old_battle != null and is_instance_valid(old_battle) and old_battle.is_inside_tree():
+		var run_exit := func() -> void:
+			await old_battle.play_exit_transition()
+			battle_exit_done[0] = true
+		run_exit.call()
+	else:
+		battle_exit_done[0] = true
+	if ends_run or result == &"aborted":
+		while (not battle_exit_done[0] or not panel_exit_done[0]) and is_instance_valid(self) and is_inside_tree():
+			var battle_alive := is_instance_valid(old_battle) and old_battle.is_inside_tree()
+			var panel_alive := is_instance_valid(panel) and panel.is_inside_tree()
+			if not battle_alive:
+				battle_exit_done[0] = true
+			if not panel_alive:
+				panel_exit_done[0] = true
+			if battle_exit_done[0] and panel_exit_done[0]:
+				break
+			await get_tree().process_frame
+		if not is_instance_valid(self) or not is_inside_tree():
+			return
+		if panel != null and is_instance_valid(panel):
+			panel.queue_free()
+		result_panel = null
+		if old_battle != null and is_instance_valid(old_battle):
+			if old_battle.get_parent() != null:
+				old_battle.get_parent().remove_child(old_battle)
+			old_battle.queue_free()
+		if battle == old_battle:
+			battle = null
+		_transitioning = false
+		if ends_run:
+			_new_run()
+		else:
+			_start_battle()
+		return
+	# Result -> Shop: overlap shop entrance halfway through the sand-crumble arena exit.
+	await get_tree().create_timer(0.24).timeout
+	if not is_instance_valid(self) or not is_inside_tree():
+		return
+	if panel != null and is_instance_valid(panel):
+		panel.queue_free()
+	result_panel = null
+	_show_shop()
+	if shop != null and is_instance_valid(shop):
+		await shop.play_enter_transition()
+	while not battle_exit_done[0] and is_instance_valid(self) and is_inside_tree() \
+			and is_instance_valid(old_battle) and old_battle.is_inside_tree():
+		await get_tree().process_frame
+	if not is_instance_valid(self) or not is_inside_tree():
+		return
+	if old_battle != null and is_instance_valid(old_battle):
+		if old_battle.get_parent() != null:
+			old_battle.get_parent().remove_child(old_battle)
+		old_battle.queue_free()
+	if battle == old_battle:
+		battle = null
+	_transitioning = false
 
 
 func _free_screens() -> void:

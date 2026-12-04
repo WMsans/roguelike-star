@@ -24,10 +24,20 @@ const GOLD_POP_TIME := 0.6  # how long "+N" holds before the readout comes back
 const FLIGHT_DURATION := 0.24  # seconds a lifted pit piece arcs into its bar slot
 const FLIGHT_ARC := 64.0  # upward curve height of the flight arc, in pixels
 const FLIGHT_STAGGER := 0.04  # delay between pieces when lifting a multi-part branch
+const CARD_SWEEP_TIME := 0.15
+const CARD_SWEEP_STAGGER := 0.03
+const CARD_DEAL_STAGGER := 0.04
+const MODE_OUT_TIME := 0.16
+const MODE_IN_TIME := 0.22
+const MODE_SLIDE_PX := 90.0
+const SHOP_ENTER_TIME := 0.26
+const SHOP_EXIT_TIME := 0.22
 
 var run: ChRun = null
 var catalog: ChCatalog = null
 var phase: ChShopPhase = null
+var _backdrop: ChBackdrop = null
+var _transitioning := false
 var gold_label: Label = null
 var toggle: Button = null
 var arena_button: Button = null
@@ -60,7 +70,8 @@ func _init() -> void:
 	# The screen is opaque: _show_shop keeps the ended battle in the tree, and without the backdrop the
 	# arena and its chariots show through behind the stage row and the gold readout. A parent draws
 	# under its children, so the garage and the cards stay on top.
-	add_child(ChBackdrop.new())
+	_backdrop = ChBackdrop.new()
+	add_child(_backdrop)
 	# add_child(ChWash.new(ChWash.SHOP_ALPHA))
 	gold_label = Label.new()
 	gold_label.name = "GoldLabel"
@@ -183,13 +194,86 @@ func _on_toggle() -> void:
 	# The one thing the toggle is allowed to do. The phase, the cards and the garage's build all stay.
 	if stage_view == null or garage == null:
 		return
-	_show_mode(&"shop" if garage.visible else &"garage")
+	var target: StringName = &"shop" if garage.visible else &"garage"
+	if not ChTransitions.is_enabled(self):
+		_show_mode(target)
+		return
+	_transition_mode(target)
 
 
 func _on_arena_toggle() -> void:
 	if stage_view == null or arena_view == null:
 		return
-	_show_mode(&"shop" if arena_view.visible else &"arena")
+	var target: StringName = &"shop" if arena_view.visible else &"arena"
+	if not ChTransitions.is_enabled(self):
+		_show_mode(target)
+		return
+	_transition_mode(target)
+
+
+func _mode_view(mode: StringName) -> Control:
+	if mode == &"garage":
+		return garage
+	if mode == &"arena":
+		return arena_view
+	return stage_view
+
+
+func _current_mode() -> StringName:
+	if garage != null and garage.visible:
+		return &"garage"
+	if arena_view != null and arena_view.visible:
+		return &"arena"
+	return &"shop"
+
+
+func _transition_mode(mode: StringName) -> void:
+	if _transitioning:
+		return
+	var from_mode := _current_mode()
+	if from_mode == mode:
+		return
+	_transitioning = true
+	await ChTransitions.click_beat(self)
+	if not is_instance_valid(self) or not is_inside_tree():
+		return
+	if garage != null:
+		garage.clear_drag_preview()
+	if tooltip != null:
+		tooltip.hide_tooltip()
+	if toggle != null:
+		toggle.text = "Shop" if mode == &"garage" else "Garage"
+	if arena_button != null:
+		arena_button.text = "Shop" if mode == &"arena" else "Arena"
+	var from_view := _mode_view(from_mode)
+	var to_view := _mode_view(mode)
+	var dir := 1.0 if mode == &"shop" else -1.0
+	var tween := create_tween()
+	tween.set_parallel(true)
+	if from_view != null and is_instance_valid(from_view):
+		tween.tween_property(from_view, ^"position:x", dir * MODE_SLIDE_PX, MODE_OUT_TIME) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tween.tween_property(from_view, ^"modulate:a", 0.0, MODE_OUT_TIME) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	if to_view != null and is_instance_valid(to_view):
+		to_view.visible = true
+		to_view.position.x = -dir * MODE_SLIDE_PX
+		to_view.modulate.a = 0.0
+		tween.tween_property(to_view, ^"position:x", 0.0, MODE_IN_TIME) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tween.tween_property(to_view, ^"modulate:a", 1.0, MODE_IN_TIME) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	await tween.finished
+	if not is_instance_valid(self):
+		return
+	if from_view != null and is_instance_valid(from_view):
+		from_view.visible = false
+		from_view.position.x = 0.0
+		from_view.modulate.a = 1.0
+	if to_view != null and is_instance_valid(to_view):
+		to_view.position.x = 0.0
+		to_view.modulate.a = 1.0
+	_transitioning = false
 
 
 func _show_mode(mode: StringName) -> void:
@@ -212,17 +296,46 @@ func _show_mode(mode: StringName) -> void:
 func _on_option_clicked(index: int) -> void:
 	# Committing a stage: a refusal shakes the card it was asked from, and a success shows what the
 	# stage committed to (a shop's shelf, a pack's row, or nothing for a resource).
-	if phase == null:
+	if phase == null or _transitioning:
+		return
+	if not ChTransitions.is_enabled(self):
+		if not phase.pick(index):
+			if index >= 0 and index < _option_cards.size():
+				_option_cards[index].refuse()
+			return
+		_refresh_gold()
+		_render_stage()
+		return
+	_pick_option_animated(index)
+
+
+func _pick_option_animated(index: int) -> void:
+	_transitioning = true
+	var clicked_card: ChCard = _option_cards[index] if index >= 0 and index < _option_cards.size() else null
+	if clicked_card != null:
+		Feedback.play(&"activate", clicked_card)
+	await ChTransitions.click_beat(self)
+	if not is_instance_valid(self) or not is_inside_tree() or phase == null:
+		_transitioning = false
 		return
 	if not phase.pick(index):
-		if index >= 0 and index < _option_cards.size():
-			_option_cards[index].refuse()
+		if clicked_card != null and is_instance_valid(clicked_card):
+			clicked_card.refuse()
+		_transitioning = false
+		return
+	await _sweep_stage_cards_out()
+	if not is_instance_valid(self) or not is_inside_tree() or phase == null:
+		_transitioning = false
 		return
 	_refresh_gold()
 	_render_stage()
+	_deal_stage_cards_in()
+	_transitioning = false
 
 
 func _on_item_clicked(index: int) -> void:
+	if _transitioning:
+		return
 	# A click never drags, but the zones can still be rimmed from an earlier drag's card.
 	if bar != null:
 		bar.clear_highlight()
@@ -235,6 +348,8 @@ func _on_item_dropped(index: int, at: Vector2) -> void:
 	if bar == null:
 		return
 	bar.clear_highlight()
+	if _transitioning:
+		return
 	if bar.slot_index_at(at) < 0:
 		return
 	_try_item(index)
@@ -310,15 +425,39 @@ func _card_for(item_index: int) -> ChCard:
 func _on_reroll() -> void:
 	# A refused reroll (no shop, already rerolled, too poor) needs no card shake: the button's own
 	# activate beat is the answer.
-	if phase == null or not phase.reroll():
+	if phase == null or _transitioning:
+		return
+	if not ChTransitions.is_enabled(self):
+		if not phase.reroll():
+			return
+		_refresh_gold()
+		_render_stage()
+		return
+	_reroll_animated()
+
+
+func _reroll_animated() -> void:
+	_transitioning = true
+	await ChTransitions.click_beat(self)
+	if not is_instance_valid(self) or not is_inside_tree() or phase == null:
+		_transitioning = false
+		return
+	if not phase.reroll():
+		_transitioning = false
+		return
+	await _sweep_stage_cards_out()
+	if not is_instance_valid(self) or not is_inside_tree() or phase == null:
+		_transitioning = false
 		return
 	_refresh_gold()
 	_render_stage()
+	_deal_stage_cards_in()
+	_transitioning = false
 
 
 func _on_bar_clicked(index: int) -> void:
 	# A click on a carried card is a hold only while the garage is the view: in the shop it means nothing.
-	if garage == null or not garage.visible or run == null:
+	if _transitioning or garage == null or not garage.visible or run == null:
 		return
 	var ids: Array[StringName] = run.inventory.part_ids
 	if index >= 0 and index < ids.size():
@@ -328,7 +467,7 @@ func _on_bar_clicked(index: int) -> void:
 func _on_bar_drag_moved(index: int, at: Vector2) -> void:
 	# While the garage is open, a dragged inventory card morphs into the pit-scale part as soon as it
 	# leaves the bar into the pit, and turns back into a card if pulled back over the bar.
-	if bar == null or run == null:
+	if _transitioning or bar == null or run == null:
 		return
 	var card := bar.card_at(index)
 	if garage == null or not garage.visible:
@@ -360,7 +499,7 @@ func _on_bar_dropped(index: int, at: Vector2) -> void:
 			dragged.hide_face = false
 	if garage != null:
 		garage.clear_drag_preview()
-	if phase == null or bar == null:
+	if _transitioning or phase == null or bar == null:
 		return
 	if bar.over_sell(at):
 		var value := phase.sell(index)
@@ -394,7 +533,7 @@ func _on_piece_dropped(path, at: Vector2) -> void:
 	# A mounted piece let go over the bar's slots is lifted home. SELL never takes pit pieces (spec
 	# call 9), and the garage handles its own refusal shake. Passing `at` lets the lifted piece fly
 	# directly from where it was released rather than snapping back to the chariot first.
-	if bar == null or bar.slot_index_at(at) < 0 or garage == null:
+	if _transitioning or bar == null or bar.slot_index_at(at) < 0 or garage == null:
 		return
 	garage.lift(path, at)
 
@@ -479,15 +618,162 @@ func _equip_body(index: int) -> void:
 
 func _on_next() -> void:
 	# Past stage 4 the run asks for the next fight instead of rolling a stage nobody can use.
-	if phase == null:
+	if phase == null or _transitioning:
+		return
+	if not ChTransitions.is_enabled(self):
+		if phase.done():
+			fight_requested.emit()
+			return
+		_auto_sold_seen = 0
+		phase.next()
+		_render_stage()
+		_refresh_gold()
+		return
+	_next_animated()
+
+
+func _next_animated() -> void:
+	_transitioning = true
+	await ChTransitions.click_beat(self)
+	if not is_instance_valid(self) or not is_inside_tree() or phase == null:
+		_transitioning = false
 		return
 	if phase.done():
+		_transitioning = false
 		fight_requested.emit()
+		return
+	await _sweep_stage_cards_out()
+	if not is_instance_valid(self) or not is_inside_tree() or phase == null:
+		_transitioning = false
 		return
 	_auto_sold_seen = 0
 	phase.next()
 	_render_stage()
 	_refresh_gold()
+	_deal_stage_cards_in()
+	_transitioning = false
+
+
+func _current_stage_cards() -> Array[ChCard]:
+	var out: Array[ChCard] = []
+	for card in _option_cards:
+		if is_instance_valid(card):
+			out.append(card)
+	for entry in _shelf:
+		var card := entry.get(&"card") as ChCard
+		if card != null and is_instance_valid(card):
+			out.append(card)
+	return out
+
+
+func _sweep_stage_cards_out() -> void:
+	var cards := _current_stage_cards()
+	if cards.is_empty():
+		return
+	if tooltip != null:
+		tooltip.hide_tooltip()
+	var tween := create_tween()
+	tween.set_parallel(true)
+	for i in cards.size():
+		var card := cards[i]
+		card.hover(false)
+		var delay := i * CARD_SWEEP_STAGGER
+		tween.tween_property(card, ^"position:y", card.position.y + 110.0, CARD_SWEEP_TIME) \
+			.set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tween.tween_property(card, ^"modulate:a", 0.0, CARD_SWEEP_TIME) \
+			.set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	await tween.finished
+
+
+func _deal_stage_cards_in() -> void:
+	var cards := _current_stage_cards()
+	if cards.is_empty():
+		return
+	for i in cards.size():
+		var card := cards[i]
+		var tilt_sign := -1.0 if (i % 2 == 0) else 1.0
+		card.deal_from(Vector2(0.0, 120.0 + float(i) * 18.0), tilt_sign * 0.10)
+		card.modulate.a = 0.0
+		# Bound to `card` so freeing a bought/taken card cancels its own deal-in tween cleanly.
+		var tween := card.create_tween()
+		tween.tween_property(card, ^"modulate:a", 1.0, 0.18) \
+			.set_delay(i * CARD_DEAL_STAGGER).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func play_enter_transition() -> void:
+	if not ChTransitions.is_enabled(self):
+		return
+	_transitioning = true
+	var tween := create_tween()
+	tween.set_parallel(true)
+	if _backdrop != null and is_instance_valid(_backdrop):
+		_backdrop.modulate.a = 0.0
+		tween.tween_property(_backdrop, ^"modulate:a", 1.0, 0.22) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if bar != null and is_instance_valid(bar):
+		var rest_y := bar.position.y
+		bar.position.y = rest_y + 120.0
+		bar.modulate.a = 0.0
+		tween.tween_property(bar, ^"position:y", rest_y, SHOP_ENTER_TIME) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.tween_property(bar, ^"modulate:a", 1.0, 0.18) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	for btn: Button in [toggle, arena_button]:
+		if btn != null and is_instance_valid(btn):
+			var rest_x: float = btn.position.x
+			btn.position.x = rest_x - 140.0
+			tween.tween_property(btn, ^"position:x", rest_x, 0.24) \
+				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if gold_label != null and is_instance_valid(gold_label):
+		var rest_y := gold_label.position.y
+		gold_label.position.y = rest_y - 48.0
+		tween.tween_property(gold_label, ^"position:y", rest_y, 0.22) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if stage_panel != null and is_instance_valid(stage_panel):
+		stage_panel.modulate.a = 0.0
+		tween.tween_property(stage_panel, ^"modulate:a", 1.0, 0.22) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_deal_stage_cards_in()
+	await tween.finished
+	if not is_instance_valid(self):
+		return
+	_transitioning = false
+
+
+func play_exit_transition() -> void:
+	if not ChTransitions.is_enabled(self):
+		return
+	_transitioning = true
+	if tooltip != null:
+		tooltip.hide_tooltip()
+	if garage != null:
+		garage.clear_drag_preview()
+	var tween := create_tween()
+	tween.set_parallel(true)
+	if middle != null and is_instance_valid(middle):
+		tween.tween_property(middle, ^"position:y", middle.position.y + 180.0, SHOP_EXIT_TIME) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tween.tween_property(middle, ^"modulate:a", 0.0, SHOP_EXIT_TIME) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	if bar != null and is_instance_valid(bar):
+		tween.tween_property(bar, ^"position:y", bar.position.y + 180.0, SHOP_EXIT_TIME) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tween.tween_property(bar, ^"modulate:a", 0.0, SHOP_EXIT_TIME) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	for btn: Button in [toggle, arena_button]:
+		if btn != null and is_instance_valid(btn):
+			tween.tween_property(btn, ^"position:x", btn.position.x - 140.0, SHOP_EXIT_TIME) \
+				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	if gold_label != null and is_instance_valid(gold_label):
+		tween.tween_property(gold_label, ^"position:y", gold_label.position.y - 48.0, SHOP_EXIT_TIME) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	if _backdrop != null and is_instance_valid(_backdrop):
+		tween.tween_property(_backdrop, ^"modulate:a", 0.0, SHOP_EXIT_TIME) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	await tween.finished
+	if not is_instance_valid(self):
+		return
+	_transitioning = false
 
 
 func _render_stage() -> void:
@@ -585,6 +871,9 @@ func _on_option_hover(entered: bool, card: ChCard, option: Dictionary) -> void:
 	# A shop or pack option explains how it works above itself; a resource card says it all already.
 	if tooltip == null:
 		return
+	if _transitioning:
+		tooltip.hide_tooltip()
+		return
 	var hint := option_hint(option)
 	if not entered or hint.is_empty():
 		tooltip.hide_tooltip()
@@ -617,6 +906,9 @@ static func option_hint(option: Dictionary) -> PackedStringArray:
 func _on_shelf_hover(entered: bool, card: ChPartCard) -> void:
 	# A shelf part card names its part above itself. A body shelf card is a ChBodyDef and has none.
 	if tooltip == null:
+		return
+	if _transitioning:
+		tooltip.hide_tooltip()
 		return
 	if not entered or card.def == null:
 		tooltip.hide_tooltip()

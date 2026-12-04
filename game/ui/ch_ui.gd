@@ -62,13 +62,14 @@ static func _build() -> Theme:
 		out.set_color(c, "Button", TEXT)
 	out.set_stylebox("normal", "Button", panel())
 	out.set_stylebox("hover", "Button", panel(ACCENT))
-	out.set_stylebox("pressed", "Button", panel(ACCENT))
+	out.set_stylebox("pressed", "Button", panel_pressed(ACCENT))
 	out.set_stylebox("disabled", "Button", panel())
 	out.set_color("font_disabled_color", "Button", Color(TEXT, 0.4))
 	out.set_stylebox("focus", "Button", _box(Color(0, 0, 0, 0), ACCENT))
 	out.set_type_variation(&"GoButton", &"Button")
-	for state in ["normal", "hover", "pressed", "disabled"]:
+	for state in ["normal", "hover", "disabled"]:
 		out.set_stylebox(state, &"GoButton", panel(ACCENT))
+	out.set_stylebox("pressed", &"GoButton", panel_pressed(ACCENT))
 	out.set_stylebox("focus", &"GoButton", _box(Color(0, 0, 0, 0), ACCENT))
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color", "font_disabled_color"]:
 		out.set_color(c, &"GoButton", ACCENT)
@@ -112,6 +113,13 @@ static func snap(at: Vector2) -> Vector2:
 
 static func panel(rim := RIM) -> StyleBoxFlat:
 	return _box(PANEL, rim)
+
+
+static func panel_pressed(rim := ACCENT) -> StyleBoxFlat:
+	var box := _box(INK, rim)
+	box.content_margin_top = 4 * PX
+	box.content_margin_bottom = 2 * PX
+	return box
 
 
 static func panel_solid(rim := RIM) -> StyleBoxFlat:

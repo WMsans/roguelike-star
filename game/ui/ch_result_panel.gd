@@ -21,9 +21,16 @@ const ROWS := {
 }
 const ROW_GAP := 12  # between the title and the button
 const FOCUS_DELAY := 0.5  # seconds before the button takes focus
+const ENTER_TIME := 0.26
+const EXIT_TIME := 0.16
+const ENTER_DROP_PX := 50.0
+const EXIT_LIFT_PX := 40.0
+const SCRIM_ALPHA := 0.45
 
 var title: Label
 var back: Button
+var _scrim: ColorRect = null
+var _tween: Tween = null
 
 # Set by show_result: true once this result ends the run, so what the player presses next can be
 # decided without reading the button's text back.
@@ -86,3 +93,65 @@ func _center() -> void:
 	offset_right = wanted.x * 0.5
 	offset_top = -wanted.y * 0.5
 	offset_bottom = wanted.y * 0.5
+
+
+func _ensure_scrim() -> ColorRect:
+	if _scrim == null or not is_instance_valid(_scrim):
+		_scrim = ColorRect.new()
+		_scrim.name = "Scrim"
+		_scrim.top_level = true
+		_scrim.z_index = -1
+		_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_scrim.position = Vector2.ZERO
+		_scrim.size = get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720)
+		_scrim.color = Color(ChUi.INK, 0.0)
+		add_child(_scrim)
+	return _scrim
+
+
+func play_enter_transition() -> void:
+	if not ChTransitions.is_enabled(self):
+		return
+	if _tween != null and _tween.is_valid():
+		_tween.kill()
+	var scrim := _ensure_scrim()
+	scrim.color = Color(ChUi.INK, 0.0)
+	pivot_offset = size * 0.5
+	var rest_y := position.y
+	position.y = rest_y - ENTER_DROP_PX
+	scale = Vector2(0.82, 0.82)
+	modulate.a = 0.0
+	var tween := create_tween()
+	_tween = tween
+	tween.set_parallel(true)
+	tween.tween_property(self, ^"position:y", rest_y, ENTER_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(self, ^"scale", Vector2.ONE, ENTER_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(self, ^"modulate:a", 1.0, ENTER_TIME * 0.65).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(scrim, ^"color:a", SCRIM_ALPHA, ENTER_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	await tween.finished
+	if not is_instance_valid(self) or _tween != tween:
+		return
+	position.y = rest_y
+	scale = Vector2.ONE
+	modulate.a = 1.0
+
+
+func play_exit_transition() -> void:
+	if not ChTransitions.is_enabled(self):
+		return
+	if _tween != null and _tween.is_valid():
+		_tween.kill()
+	pivot_offset = size * 0.5
+	var target_y := position.y - EXIT_LIFT_PX
+	var tween := create_tween()
+	_tween = tween
+	tween.set_parallel(true)
+	tween.tween_property(self, ^"position:y", target_y, EXIT_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tween.tween_property(self, ^"scale", Vector2(0.85, 0.85), EXIT_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tween.tween_property(self, ^"modulate:a", 0.0, EXIT_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	if _scrim != null and is_instance_valid(_scrim):
+		tween.tween_property(_scrim, ^"color:a", 0.0, EXIT_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	await tween.finished
+	if not is_instance_valid(self) or _tween != tween:
+		return
+	modulate.a = 0.0

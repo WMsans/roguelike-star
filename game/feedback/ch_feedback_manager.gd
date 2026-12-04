@@ -168,6 +168,25 @@ func _burst(beat: ChFeedbackProfile, target, overrides: Dictionary) -> void:
 	burst.finished.connect(burst.queue_free)
 
 
+const BUTTON_PRESS_SCALE := 0.94
+
+
+func _on_button_down(button: BaseButton) -> void:
+	if not is_instance_valid(button):
+		return
+	var juice := ChJuice.of(button)
+	if juice != null:
+		juice.scale_spring.rest = BUTTON_PRESS_SCALE
+
+
+func _on_button_up(button: BaseButton) -> void:
+	if not is_instance_valid(button):
+		return
+	var juice := ChJuice.of(button)
+	if juice != null:
+		juice.scale_spring.rest = 1.0
+
+
 func attach_button(button: BaseButton) -> void:
 	ChJuice.attach(button)
 	# Idempotent: attach_button runs once per button per owner, but a repeated call must not
@@ -178,3 +197,9 @@ func attach_button(button: BaseButton) -> void:
 	var hover := play.bind(&"hover", button)
 	if not button.mouse_entered.is_connected(hover):
 		button.mouse_entered.connect(hover)
+	var down := _on_button_down.bind(button)
+	if not button.button_down.is_connected(down):
+		button.button_down.connect(down)
+	var up := _on_button_up.bind(button)
+	if not button.button_up.is_connected(up):
+		button.button_up.connect(up)

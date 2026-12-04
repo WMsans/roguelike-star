@@ -347,6 +347,7 @@ public:
 	bool is_area_ready(const Rect2i &p_rect) const;
 	int fill_rect(const Rect2i &p_rect, const StringName &p_material);
 	int fill_circle(const Vector2i &p_center, int p_radius, const StringName &p_material);
+	int crumble_to_sand(const Rect2i &p_rect, const StringName &p_material = StringName("sand"));
 	// {material_name: count} over the non-air cells of p_rect that sit on loaded chunks (off-chunk
 	// cells are skipped), plus &"burning" for the cells carrying FLAG_BURNING.
 	Dictionary count_materials(const Rect2i &p_rect) const;

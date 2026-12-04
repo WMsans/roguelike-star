@@ -45,3 +45,40 @@ func test_longest_title_fits_the_screen() -> void:
 		ChUi.FONT_SIZE).x + 12.0
 	assert_true(width <= 1280.0 - 2.0 * 20.0, "the aborted title fits inside the canvas margins")
 	_complete()
+
+
+func test_enter_and_exit_transitions_animate_when_enabled() -> void:
+	ChTransitions.force_enabled = true
+	var panel := _panel(&"win")
+	Engine.get_main_loop().get_root().add_child(panel)
+	await panel.play_enter_transition()
+	assert_near(panel.modulate.a, 1.0, 0.01, "panel finishes enter fully opaque")
+	assert_near(panel.scale.x, 1.0, 0.01, "panel finishes enter at rest scale")
+	await panel.play_exit_transition()
+	assert_true(panel.modulate.a <= 0.05, "panel finishes exit faded out")
+	ChTransitions.reset_for_tests()
+	_complete()
+
+
+func test_enter_and_exit_noop_when_disabled() -> void:
+	ChTransitions.reset_for_tests()
+	var panel := _panel(&"win")
+	Engine.get_main_loop().get_root().add_child(panel)
+	await panel.play_enter_transition()
+	assert_near(panel.modulate.a, 1.0, 0.001, "enter no-op keeps alpha 1")
+	assert_eq(panel.scale, Vector2.ONE, "enter no-op keeps scale ONE")
+	await panel.play_exit_transition()
+	assert_near(panel.modulate.a, 1.0, 0.001, "exit no-op keeps alpha 1")
+	_complete()
+
+
+func test_exit_cancels_in_progress_enter_tween() -> void:
+	ChTransitions.force_enabled = true
+	var panel := _panel(&"win")
+	Engine.get_main_loop().get_root().add_child(panel)
+	panel.play_enter_transition()
+	await panel.play_exit_transition()
+	await Engine.get_main_loop().create_timer(ChResultPanel.ENTER_TIME + 0.05).timeout
+	assert_true(panel.modulate.a <= 0.05, "cancelled enter tween must not snap panel back to opaque")
+	ChTransitions.reset_for_tests()
+	_complete()
