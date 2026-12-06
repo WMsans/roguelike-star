@@ -37,6 +37,27 @@ func _init() -> void:
 	_new_run()
 
 
+func _ready() -> void:
+	_warm_shop()
+
+
+func _warm_shop() -> void:
+	# The first shop built in a process pays ~50 ms of one-time costs (script and resource loads,
+	# ChPartCard's static look cache, first layout), which landed mid-way through the result -> shop
+	# animation as a dropped frame. A throwaway shop on a scratch run, built while the first fight
+	# loads and never seen, pays them up front; the real one then builds in ~7 ms.
+	if not ChTransitions.is_enabled(self):
+		return
+	var warm := ChShopScreen.new()
+	warm.quiet = true
+	warm.modulate.a = 0.0
+	_panel_layer.add_child(warm)
+	warm.setup(ChRun.start(0, catalog), catalog)
+	await get_tree().process_frame
+	if is_instance_valid(warm):
+		warm.free()
+
+
 func _new_run() -> void:
 	# A run from its own seed, then its first fight: the shop is between fights, so there is none yet.
 	run = ChRun.start(randi(), catalog)
@@ -264,7 +285,7 @@ func _back_pressed_animated() -> void:
 		else:
 			_start_battle()
 		return
-	# Result -> Shop: overlap shop entrance halfway through the sand-crumble arena exit.
+	# Result -> Shop: overlap shop entrance halfway through the arena exit pan.
 	await get_tree().create_timer(0.24).timeout
 	if not is_instance_valid(self) or not is_inside_tree():
 		return

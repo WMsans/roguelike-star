@@ -38,6 +38,7 @@ var catalog: ChCatalog = null
 var phase: ChShopPhase = null
 var _backdrop: ChBackdrop = null
 var _transitioning := false
+var quiet := false  # a warm-up copy (ChMain._warm_shop) pops no gold beat on screen
 var gold_label: Label = null
 var toggle: Button = null
 var arena_button: Button = null
@@ -1025,6 +1026,8 @@ func _pop_auto_sold() -> void:
 
 
 func _pop_gold_text(text: String, overrides: Dictionary) -> void:
+	if quiet:
+		return
 	# The readout holds the beat's text for a moment and comes back to "Gold N". A screen outside the
 	# tree has no timer to wait on, so it restores at once and a headless caller reads a stable label.
 	gold_label.text = text

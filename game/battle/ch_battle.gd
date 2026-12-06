@@ -528,25 +528,20 @@ func play_exit_transition() -> void:
 	if not ChTransitions.is_enabled(self) or world == null or not is_instance_valid(world):
 		return
 	# Clear the out-of-arena concrete ceiling so panning upward reveals open sky + parallax.
+	# The world is frozen for the pan: crumbling the arena to sand and simulating it cost 6-27 ms
+	# per physics tick (~100k moving cells) and tanked the frame rate under the shop's fade-in.
+	world.simulating = false
 	world.fill_rect(Rect2i(ARENA.position.x, -192, ARENA.size.x, 192), &"air")
-	world.crumble_to_sand(ARENA, &"sand")
-	world.fill_rect(Rect2i(ARENA.position.x, ARENA.end.y, ARENA.size.x, 16), &"air")
-	world.simulating = true
 	var start_at := pcam.global_position if pcam != null and is_instance_valid(pcam) else ChBackground.REST
 	var zoom := maxf(pcam.zoom.x if pcam != null and is_instance_valid(pcam) else ZOOM_WIDEST, ZOOM_WIDEST)
-	var drain_rect := Rect2i(ARENA.position.x, ARENA.end.y + 4, ARENA.size.x, 12)
 	var tween := create_tween()
 	tween.tween_method(func(y: float) -> void:
-		if not is_instance_valid(self) or not is_instance_valid(world):
+		if not is_instance_valid(self):
 			return
-		world.fill_rect(drain_rect, &"air")
 		_set_camera_immediate(Vector2(start_at.x, y), zoom)
 	, start_at.y, start_at.y - EXIT_PAN_Y, EXIT_TIME) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	await tween.finished
-	if not is_instance_valid(self) or not is_instance_valid(world):
-		return
-	world.simulating = false
 
 
 func _camera_at() -> void:

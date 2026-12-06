@@ -33,7 +33,7 @@ func test_win_to_shop_transition_overlaps_and_frees_old_battle() -> void:
 	assert_eq(main._transitioning, false, "ChMain unlocks after transition")
 	assert_eq(main.screen, &"shop", "arrived at shop screen")
 	assert_true(main.shop != null, "shop exists")
-	assert_eq(main.battle, null, "old battle freed after sand-crumble exit")
+	assert_eq(main.battle, null, "old battle freed after exit pan")
 	assert_eq(main.run.fight_index, 1, "fight index advanced once")
 	assert_eq(main.find_children("*", "ChShopScreen", true, false).size(), 1, "exactly one shop")
 	ChTransitions.reset_for_tests()

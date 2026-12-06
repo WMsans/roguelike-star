@@ -14,19 +14,23 @@ func _make_short_battle() -> ChBattle:
 	return battle
 
 
-func test_exit_transition_crumbles_solids_clears_ceiling_and_pans_camera() -> void:
+func test_exit_transition_freezes_world_clears_ceiling_and_pans_camera() -> void:
 	ChTransitions.reset_for_tests()
 	var battle := await _make_short_battle()
 	ChTransitions.force_enabled = true
 	var cam_y_before := battle.pcam.global_position.y
-	await battle.play_exit_transition()
+	var rock_before := int(battle.world.count_materials(ChBattle.ARENA).get(&"rock", 0))
+	battle.play_exit_transition()
+	# A simulating world during the pan was the frame-rate drop between the arena and the shop.
+	assert_eq(battle.world.simulating, false, "world frozen for the whole exit pan")
+	await Engine.get_main_loop().create_timer(ChBattle.EXIT_TIME + 0.1).timeout
 	assert_eq(battle.world.get_material_at(Vector2i(240, -10)), &"air",
 		"ceiling concrete above arena cleared to air for open-sky parallax")
 	assert_true(battle.pcam.global_position.y < cam_y_before - 100.0,
 		"camera panned upward during exit")
-	var counts: Dictionary = battle.world.count_materials(ChBattle.ARENA)
-	assert_eq(int(counts.get(&"rock", 0)), 0, "all solid rock crumbled to sand")
-	assert_eq(battle.world.simulating, false, "simulation disabled again after exit")
+	assert_eq(int(battle.world.count_materials(ChBattle.ARENA).get(&"rock", 0)), rock_before,
+		"arena left intact: nothing crumbled into a falling-sand load")
+	assert_eq(battle.world.simulating, false, "world still frozen after exit")
 	ChTransitions.reset_for_tests()
 	_complete()
 
