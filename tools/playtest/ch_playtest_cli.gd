@@ -10,7 +10,7 @@ const USAGE := """usage: tools/playtest/play.sh <run_dir> <command> [args]
   part <id>                      a part's or body's full text
   pick <card> | buy <item> | take <item> | reroll | next     the shop
   sell <inv>                     sell a carried part (half its price)
-  mount <inv> <slot>             e.g. mount 0 [2]   or onto an extension: mount 0 [3,0]
+  mount <inv> <slot>             slot = body slot 2, or extension 0 of the part in slot 3: 3,0
   unmount <slot> | move <from> <to> | swap <a> <b> | flip <slot>
   equip-body <inv>               swap in a carried body
   fight <plan> [--no-tactics]    plan = preset (ai approach brawl kite hold charge mash),

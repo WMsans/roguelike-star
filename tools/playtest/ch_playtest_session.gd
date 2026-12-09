@@ -162,7 +162,7 @@ func _do(cmd: String, args: PackedStringArray) -> Dictionary:
 			return _yes()
 	var from := _path(args[0])
 	if from.is_empty() or a.is_empty():
-		return _no("paths look like [3] or [3,0]")
+		return _no("slots look like 3 or 3,0")
 	if cmd == "move":
 		var why := _slot_problem(a)
 		if why != "":
@@ -174,7 +174,7 @@ func _do(cmd: String, args: PackedStringArray) -> Dictionary:
 func _slot_problem(path: Array[int]) -> String:
 	# The layout places any index it is given, so the slot's existence is checked here.
 	if path.is_empty():
-		return "paths look like [3] or [3,0]"
+		return "slots look like 3 or 3,0"
 	var body: ChBodyDef = catalog.body(run.layout.body_id)
 	if path[0] < 0 or path[0] >= body.slots.size():
 		return "the %s has slots [0]..[%d]" % [run.layout.body_id, body.slots.size() - 1]
@@ -190,9 +190,12 @@ func _slot_problem(path: Array[int]) -> String:
 
 
 static func _path(text: String) -> Array[int]:
-	# "[3]" or "[3,0]" -> [3] / [3, 0]; anything else -> [] (callers refuse an empty path).
+	# "3", "3,0", "[3]" or "[3,0]" -> [3] / [3, 0]; anything else -> [] (callers refuse an empty path).
+	# The bare form is the one to type: zsh globs an unquoted [3].
 	var out: Array[int] = []
 	var json := JSON.new()
+	if not text.begins_with("["):
+		text = "[%s]" % text
 	if json.parse(text) != OK or not json.data is Array:
 		return out
 	for step in json.data:
