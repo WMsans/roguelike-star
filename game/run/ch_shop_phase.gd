@@ -157,7 +157,10 @@ func reroll() -> bool:
 	run.gold -= price
 	run.rerolls_this_shop += 1
 	rerolled = true
-	_roll_items(picked)
+	var shown: Array[StringName] = []
+	for item in items:
+		shown.append(item[&"id"])
+	_roll_items(picked, shown)
 	return true
 
 
@@ -233,11 +236,16 @@ func _roll_options() -> void:
 	})
 
 
-func _roll_items(option: Dictionary) -> void:
+func _roll_items(option: Dictionary, shown: Array[StringName] = []) -> void:
 	# Three cards: a rarity from the 60/30/10 weights, then one of the theme's defs at that rarity.
-	# Each pick is erased from the pool, so no two cards on the row are the same item.
+	# Each pick is erased from the pool, so no two cards on the row are the same item. A reroll passes the
+	# row it replaces as `shown`, which leaves the pool while three others remain: 3 gold for the same
+	# three cards reordered is no reroll.
 	items.clear()
 	var pool := _pool(option[&"theme"])
+	var fresh := pool.filter(func(def) -> bool: return not shown.has(def.id))
+	if fresh.size() >= 3:
+		pool = fresh
 	for i in mini(3, pool.size()):
 		var rarity: StringName = ChPrices.roll_rarity(run.rng)
 		var at_rarity: Array = []

@@ -8,6 +8,11 @@ class_name ChPlaytestSession extends RefCounted
 
 const SHOP_COMMANDS := ["pick", "buy", "take", "reroll", "next", "sell", "equip-body"]
 const GARAGE_COMMANDS := ["mount", "unmount", "move", "swap", "flip"]
+const MODIFIER_TEXT := {
+	&"fire_halved": "your fire-tagged hits and the enemy's burning are worth less this fight",
+	&"time_limit": "the lava starts rising early",
+	&"chains_weak": "triggers your parts pass to each other (proximity chains, on-hit and on-fire hooks) are dropped part of the time",
+}
 
 var run: ChRun = null
 var catalog: ChCatalog = null
@@ -226,6 +231,8 @@ func state_text() -> String:
 	var i := run.fight_index
 	lines.append("fight %d/10 (%s)%s   gold %d" % [i + 1, ChRun.tier(i),
 		"  modifier: " + run.rules(i).banner_text() if run.rules(i).banner_text() != "" else "", run.gold])
+	if run.rules(i).modifier != &"":
+		lines.append("  (%s)" % MODIFIER_TEXT.get(run.rules(i).modifier, ""))
 	var arena := run.arena(i)
 	if arena != null:
 		lines.append("next arena: %s: %s   (command `arena` for the map)" % [arena.display_name, arena.tagline])
@@ -244,7 +251,8 @@ func state_text() -> String:
 				lines.append("  items (%s):" % ("buy <i>" if phase.picked.kind == &"shop" else "take <i>, one is free"))
 				for k in phase.items.size():
 					var item: Dictionary = phase.items[k]
-					lines.append("    %d: %s %s, %d gold%s" % [k, item.id, item.rarity, item.price, "  TAKEN" if item.taken else ""])
+					lines.append("    %d: %s %s, %d gold%s%s" % [k, item.id, item.rarity, item.price, "  TAKEN" if item.taken else "",
+						"  (no free mount on your chariot: it would wait in the inventory)" if not item.is_body and free_mounts() == 0 else ""])
 					lines.append(_indent(_def_text(item.id), "       "))
 				if phase.picked.kind == &"shop":
 					lines.append("  reroll: %s" % ("used" if phase.rerolled else "%d gold" % run.run_stat(ChRun.STAT_REROLL_PRICE, ChPrices.REROLL)))
@@ -254,8 +262,9 @@ func state_text() -> String:
 		lines.append("  %d: %s  %s" % [k, run.inventory.part_ids[k], _one_line(run.inventory.part_ids[k])])
 	lines.append("")
 	var body := catalog.body(run.layout.body_id)
-	lines.append("CHARIOT: %s  HP %d, energy cap %d, regen %.2f/s, %d slots" % [body.id,
-		body.hp + run.hp_bonus, body.energy_cap, body.energy_regen, body.slots.size()])
+	lines.append("CHARIOT: %s  HP %d, energy cap %d, regen %.2f/s, %d slots, %d free mount(s)" % [body.id,
+		body.hp + run.hp_bonus, body.energy_cap, body.energy_regen, body.slots.size(), free_mounts()])
+	lines.append("  " + _energy_line(body))
 	lines.append("  positions are body cells from the hull centre: +x forward (toward the enemy), -y up")
 	for path in _sorted_paths():
 		var steps: Array[int] = []
@@ -285,6 +294,50 @@ func state_text() -> String:
 	return "\n".join(lines)
 
 
+func free_mounts() -> int:
+	# Empty body slots plus empty extension slots on mounted parts: where a bought part could go now.
+	var body := catalog.body(run.layout.body_id)
+	var free := 0
+	for s in body.slots.size():
+		if not run.layout.slots.has(s):
+			free += 1
+	for path in run.layout.all_paths():
+		var steps: Array[int] = []
+		steps.assign(path)
+		var node := run.layout.get_node(steps)
+		var def := catalog.part(node.part_id)
+		if def != null:
+			free += def.extension_slots.size() - node.children.size()
+	return free
+
+
+func _energy_line(body: ChBodyDef) -> String:
+	# The arithmetic the fight report used to be the first place to show: what holding the button and
+	# driving drain against regen, and what one full volley costs against the cap.
+	var held := 0.0
+	var wheels := 0.0
+	var volley := 0
+	for path in run.layout.all_paths():
+		var steps: Array[int] = []
+		steps.assign(path)
+		var def := catalog.part(run.layout.get_node(steps).part_id)
+		if def == null:
+			continue
+		if def.is_wheel():
+			wheels += def.energy_per_second
+		elif def.is_continuous():
+			held += def.energy_per_second
+		elif def.mode == ChPartDef.MODE_COOLDOWN:
+			volley += def.energy_cost
+	var line := "energy: regen %.1f/s; holding fire drains %.1f/s, driving %.1f/s; a full volley costs %d of cap %d" % [
+		body.energy_regen, held, wheels, volley, body.energy_cap]
+	if volley > body.energy_cap:
+		line += " (more than the cap: a press fires only what the pool can pay)"
+	if held + wheels > body.energy_regen:
+		line += " (holding and driving together outrun regen)"
+	return line
+
+
 func _sorted_paths() -> Array:
 	var paths := run.layout.all_paths()
 	paths.sort_custom(func(a, b): return str(a) < str(b))
@@ -295,7 +348,8 @@ func _one_line(id: StringName) -> String:
 	var def := catalog.part(id)
 	if def != null:
 		var cost := "%d energy" % def.energy_cost if def.energy_cost > 0 else ("%.1f energy/s" % def.energy_per_second if def.energy_per_second > 0 else "free")
-		return "(%s %s, %s)" % [def.rarity, def.mode, cost]
+		var reach := ", reach %.0f" % def.reach if def.reach > 0 else (", fires a shot" if def.mode == ChPartDef.MODE_COOLDOWN and def.tags.has("weapon") else "")
+		return "(%s %s, %s%s)" % [def.rarity, def.mode, cost, reach]
 	var body := catalog.body(id)
 	if body != null:
 		return "(body %s: HP %d, energy %d, regen %.2f, %d slots)" % [body.rarity, body.hp, body.energy_cap, body.energy_regen, body.slots.size()]

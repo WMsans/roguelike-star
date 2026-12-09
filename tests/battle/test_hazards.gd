@@ -135,8 +135,8 @@ func test_zero_damage_rim_pushes_but_costs_nothing() -> void:
 	f.world.step(1)
 	var box := ChBattle.hull_box(c)
 	var before := c.chassis.linear_velocity
-	# gunpowder (6 HP), 47-48 cells out of a radius 50: roundi(6 * 0.05) is 0
-	ctx.hazards.apply(ctx, [_blast(Vector2(ceilf(box.end.x) + 47, box.get_center().y), 50, &"gunpowder")])
+	# gunpowder (20 HP), 49-50 cells out of a radius 50: roundi(20 * 0.02) is 0
+	ctx.hazards.apply(ctx, [_blast(Vector2(ceilf(box.end.x) + 49, box.get_center().y), 50, &"gunpowder")])
 	await Engine.get_main_loop().process_frame
 	f.world.step(1)
 	assert_eq(c.hp, HP)

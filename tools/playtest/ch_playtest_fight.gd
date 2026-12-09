@@ -27,6 +27,10 @@ class Recorder:
 	var flipped := [false, false]
 	var last_loss: Array = [{}, {}]  # per side: what took HP last
 	var ctx: ChBattleContext = null
+	# "id@path" -> {reason: ticks}: why a part that could act this tick did not land. A triggered part
+	# counts while it is ready (so these split "seconds ready but unfired"); a held part counts every
+	# tick it could run, so "in reach" is its contact time.
+	var idle: Dictionary = {}
 
 	func on_step(c: ChBattleContext) -> void:
 		ctx = c
@@ -42,11 +46,32 @@ class Recorder:
 			hp.append([snappedf(c.time, 0.1), c.chariots[0].hp, c.chariots[1].hp])
 		for side in 2:
 			var chassis: Node2D = c.chariots[side].chassis
-			if not flipped[side] and is_instance_valid(chassis) \
-					and absf(wrapf(chassis.global_rotation, -PI, PI)) > PI / 2.0:
+			var upside := is_instance_valid(chassis) and absf(wrapf(chassis.global_rotation, -PI, PI)) > PI / 2.0
+			if not flipped[side] and upside:
 				flipped[side] = true
 				_note("%s flipped over" % ("you" if side == 0 else "the enemy"))
+			_why(c, side, upside)
 		ticks += 1
+
+	func _why(c: ChBattleContext, side: int, upside: bool) -> void:
+		var me: ChChariotRuntime = c.chariots[side]
+		var foe := ChBattle.hull_box(c.chariots[1 - side])
+		for part in me.parts:
+			if part.def == null or not (part.is_ready() or part.can_run()):
+				continue
+			var reason := "in reach"
+			if upside:
+				reason = "flipped"
+			elif not ChEnemyAI.bears_on(part, foe.get_center(), foe.size * 0.5):
+				reason = "out of reach"
+			elif part.is_ready() and me.energy.value < part.cost:
+				reason = "can't pay"
+			elif part.is_ready():
+				reason = "plan held fire"
+			var key := "%s@%s" % [part.def.id, part.path]
+			var tally: Dictionary = idle.get_or_add(key, {})
+			tally[reason] = int(tally.get(reason, 0)) + 1
+
 
 	func _note(text: String) -> void:
 		timeline.append({"t": snappedf(ctx.time if ctx != null else 0.0, 0.1), "text": text})
@@ -69,7 +94,21 @@ class Recorder:
 		var by := String(e.data.get("cause", "?"))
 		if e.source is ChPartRuntime:
 			by = "%s %s" % [WHOSE[e.source.side], e.source.def.id]
+		elif by == "status" and ctx != null:
+			by = "status damage (%s)" % _burning(ctx.chariots[e.side])
 		last_loss[e.side] = {"by": by}
+
+	# The damaging statuses a chariot holds, hull and parts together: what a "status" HP loss was.
+	static func _burning(chariot: ChChariotRuntime) -> String:
+		var held := {}
+		for holder in [chariot] + chariot.parts:
+			for status in [ChStatuses.FLAME, ChStatuses.ACID, ChStatuses.SHOCK]:
+				held[status] = int(held.get(status, 0)) + holder.statuses.count(status)
+		var out := PackedStringArray()
+		for status in held:
+			if held[status] > 0:
+				out.append("%s %d" % [status, held[status]])
+		return ", ".join(out) if not out.is_empty() else "statuses already gone"
 
 
 static func run(tree: SceneTree, player: ChChariotLayout, enemy: ChChariotLayout, catalog: ChCatalog,
@@ -102,6 +141,17 @@ static func run(tree: SceneTree, player: ChChariotLayout, enemy: ChChariotLayout
 	var sides: Array = fight.sides
 	var p: ChChariotRuntime = battle.player
 	var e: ChChariotRuntime = battle.enemy
+	for side in 2:
+		for part in battle.ctx.chariots[side].parts:
+			var key := "%s@%s" % [part.def.id, part.path]
+			if not sides[side].parts.has(key):
+				continue
+			var entry: Dictionary = sides[side].parts[key]
+			entry.mode = String(part.def.mode)
+			var why := {}
+			for reason in rec.idle.get(key, {}):
+				why[reason] = snappedf(rec.idle[key][reason] / 60.0, 0.1)
+			entry.why = why
 	report.player = {"hp": p.hp, "max_hp": p.max_hp, "flipped_s": snappedf(sides[0].flipped_seconds, 0.1),
 		"starved_s": snappedf(sides[0].energy_starved_seconds, 0.1), "hazard_damage": sides[0].hazard_damage,
 		"burn_and_other_damage": sides[0].unattributed_damage, "parts": sides[0].parts}
@@ -203,7 +253,7 @@ static func format_report(report: Dictionary, plan: ChPlaytestPlan) -> String:
 	lines.append("you: flipped %.1fs, energy-starved %.1fs, hazard damage taken %d, burn/other damage dealt %d" % [
 		p.flipped_s, p.starved_s, p.hazard_damage, p.burn_and_other_damage])
 	lines.append("enemy: flipped %.1fs, hazard damage taken %d" % [e.flipped_s, e.hazard_damage])
-	lines.append("your parts (firings / hits / damage / seconds ready but unfired):")
+	lines.append("your parts (firings / hits / damage / seconds ready but unfired; then where the time went):")
 	lines.append_array(_parts(p.parts))
 	lines.append("enemy parts (now revealed):")
 	lines.append_array(_parts(e.parts))
@@ -231,5 +281,31 @@ static func _parts(parts: Dictionary) -> PackedStringArray:
 	keys.sort()
 	for k in keys:
 		var s: Dictionary = parts[k]
-		out.append("  %-28s %3d / %3d / %5d / %5.1fs" % [k, s.firings, s.hits, s.damage_dealt, s.seconds_ready_unfired])
+		var mode := String(s.get("mode", ""))
+		if mode == "passive" or mode == "wheel":
+			out.append("  %-28s %s (works on its own; not counted here)" % [k, mode])
+			continue
+		var line := "  %-28s %3d / %3d / %5d / %5.1fs" % [k, s.firings, s.hits, s.damage_dealt, s.seconds_ready_unfired]
+		var why: Dictionary = s.get("why", {})
+		var bits := PackedStringArray()
+		for reason in ["in reach", "out of reach", "can't pay", "flipped", "plan held fire"]:
+			if float(why.get(reason, 0.0)) >= 0.1:
+				bits.append("%s %.1fs" % [reason, why[reason]])
+		if not bits.is_empty():
+			line += "   [%s %s]" % ["held:" if mode == "melee" or mode == "beam" else "ready:", ", ".join(bits)]
+		out.append(line)
 	return out
+
+
+# One line on what the tactics check says, so a player can't miss the lesson in four numbers.
+static func tactics_verdict(tactics: Array) -> String:
+	var outcomes := {}
+	for t in tactics:
+		outcomes[t.result] = true
+	if outcomes.size() == 1:
+		return "  -> all four stock plans got %s: the builds decided this fight, not the drive" % tactics[0].result
+	var wins := PackedStringArray()
+	for t in tactics:
+		if t.result == "win":
+			wins.append(t.plan)
+	return "  -> the drive mattered: %s" % ("only %s won" % ", ".join(wins) if not wins.is_empty() else "nothing won")

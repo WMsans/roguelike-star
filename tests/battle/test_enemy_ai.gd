@@ -113,17 +113,21 @@ func test_ranged_part_counts_in_reach_when_facing() -> void:
 
 
 func test_reach_is_not_counted_twice_for_an_offset_part() -> void:
-	# An Ice Pick (range 32, 18 cells long) mounted 10 cells off the chassis centre of a hull with
-	# half-width 10, target_half 5. Reach is measured from the part's edge (anchor + half its length,
-	# so x 19 here), so the 32 + 5 = 37 cells past that edge are in reach: 38 past it is out, 6.5 is in.
+	# An Ice Pick (range 32, 18 cells long, its centre mount_offset ahead of its slot) mounted 10 cells
+	# off the chassis centre, target_half 5. Reach is measured from the part's edge (centre + half its
+	# length), so the 32 + 5 = 37 cells past that edge are in reach: 38 past it is out, 6.5 is in.
 	var pick := _part(&"ice_pick")
 	pick.body.global_position = Vector2(10.0, 0.0)
+	var edge := pick.center_world().x + 0.5 * pick.def.size.x
 	var rig := _rig([pick], 20.0, 20.0)
 	rig.energy.value = float(pick.def.energy_cost)  # below cap, above 60%
 	rig.energy.cap = 20.0
-	assert_true(not ChEnemyAI.should_press(rig, 57.0, 5.0),
+	assert_true(not ChEnemyAI.should_press(rig, edge + 38.0, 5.0),
 		"38 cells from the part's edge is out of reach, though within range + both halves")
-	assert_true(ChEnemyAI.should_press(rig, 25.5, 5.0), "6.5 cells from the edge is inside 32 + 5")
+	assert_true(ChEnemyAI.should_press(rig, edge + 6.5, 5.0), "6.5 cells from the edge is inside 32 + 5")
+	assert_true(ChEnemyAI.should_press(rig, edge - 4.0, 5.0),
+		"a target pressed against the blade, its centre short of the tip, is still in the swing's box")
+	assert_true(not ChEnemyAI.should_press(rig, edge - 30.0, 5.0), "behind the whole part is not")
 	_complete()
 
 
@@ -326,4 +330,20 @@ func test_decide_stops_early_by_the_coast() -> void:
 	assert_eq(ChEnemyAI.decide(0.0, 100.0, 50.0, 26.0, 17.0, &"", 0.0), 1.0, "100 is outside 93")
 	assert_eq(ChEnemyAI.decide(0.0, 100.0, 50.0, 26.0, 17.0, &"", 30.0), 0.0, "but a 30-cell coast gets there")
 	assert_eq(ChEnemyAI.decide(0.0, 100.0, 50.0, 26.0, 17.0, &"brawler", 30.0), 1.0, "a brawler never holds")
+	_complete()
+
+
+# runs-1208: a target above the weapon's line is out of a straight weapon's reach, and a hull on its
+# back aims its weapons away; the horizontal gap alone said "in reach" to both.
+func test_bears_on_reads_height_and_tilt() -> void:
+	var pick := _part(&"ice_pick")
+	var edge := pick.center_world().x + 0.5 * pick.def.size.x
+	var half := Vector2(5.0, 5.0)
+	assert_true(ChEnemyAI.bears_on(pick, Vector2(edge + 10.0, 0.0), half), "level and in reach")
+	assert_true(not ChEnemyAI.bears_on(pick, Vector2(edge + 10.0, -40.0), half), "40 cells up, on a ledge, is not")
+	pick.body.global_rotation = PI
+	assert_true(not ChEnemyAI.bears_on(pick, Vector2(edge + 10.0, 0.0), half), "upside down it points away")
+	var rocket := _part(&"rocket_pod")
+	assert_true(ChEnemyAI.bears_on(rocket, Vector2(100.0, -30.0), half), "a shot's cone takes a target 30 up at 100")
+	assert_true(not ChEnemyAI.bears_on(rocket, Vector2(20.0, -80.0), half), "but not one nearly overhead")
 	_complete()

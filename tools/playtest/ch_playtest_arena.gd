@@ -64,7 +64,8 @@ static func describe(def: ChArenaDef) -> String:
 	lines.append("you spawn at (%d,%d); the enemy at (%d,%d)" % [def.spawn_left.x, def.spawn_left.y,
 		def.spawn_right.x, def.spawn_right.y])
 	if def.enemy_perch.size != Vector2i.ZERO:
-		lines.append("enemy perch (it holds this ground until you come up): %s" % rect_text(def.enemy_perch))
+		lines.append("enemy perch %s: the enemy won't drive off it while you are below, unless %d s pass with no HP lost on either side; then it comes down to you" % [
+			rect_text(def.enemy_perch), int(ChBattle.PERCH_PATIENCE)])
 	var legend := PackedStringArray()
 	for mat in ChArenaPalette.COLORS:
 		legend.append("%s #%s" % [mat, ChArenaPalette.COLORS[mat].to_html(false)])

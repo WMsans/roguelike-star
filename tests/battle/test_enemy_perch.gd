@@ -62,3 +62,17 @@ func test_perched_brawler_holds_ledge_in_live_battle() -> void:
 		"brawler enemy (%s) held perch x >= %d" % [battle.enemy.chassis.global_position, arena.enemy_perch.position.x])
 	battle.free()
 	_complete()
+
+
+# runs-1208: a perched enemy no weapon could reach sat out 40-70 s of flat HP bars until the lava. Ten
+# seconds with neither side's HP moving releases the perch.
+func test_perch_given_up_after_a_quiet_spell() -> void:
+	var battle := ChBattle.new()
+	assert_true(not battle.perch_given_up(), "no fight, no release")
+	battle.ctx = ChBattleContext.new()
+	battle.ctx.time = ChBattle.PERCH_PATIENCE - 0.1
+	assert_true(not battle.perch_given_up(), "inside the patience it holds")
+	battle.ctx.time = ChBattle.PERCH_PATIENCE
+	assert_true(battle.perch_given_up(), "a quiet spell that long gives the ledge up")
+	battle.free()
+	_complete()

@@ -131,6 +131,7 @@ func _fight(session: ChPlaytestSession, rest: PackedStringArray, dir: String, sa
 		lines.append("tactics check (the same fight replayed with stock plans; nothing here counts):")
 		for t in report.tactics:
 			lines.append("  %-6s %s in %.0fs (you %d HP, enemy %d HP)" % [t.plan, t.result, t.seconds, t.hp, t.enemy_hp])
+		lines.append(ChPlaytestFight.tactics_verdict(report.tactics))
 	print(ChPlaytestFight.format_report(report, plan))
 	if not lines.is_empty():
 		print("\n".join(lines))

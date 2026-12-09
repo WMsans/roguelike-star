@@ -44,6 +44,9 @@ const EXIT_PAN_Y := 140.0
 const EXIT_TIME := 0.45
 const READY_GLOW := Color(2.4, 2.0, 0.6)  # above 1 on purpose: the battle's hdr_2d lets an HDR modulate bloom
 const READY_PULSE_HZ := 2.0  # the glow breathes at this rate so it reads as live, not as paint
+# A ready part of the player's that a press would waste: the target is out of its line or reach, or the
+# pool cannot pay it. Dim and still, so "ready but pointless" never reads as "press now".
+const IDLE_GLOW := Color(0.55, 0.55, 0.6, 0.8)
 # The bright look. The world's light overlay multiplies the whole lit area, sky included, so a full
 # ambient is what stops it greying the pit and the parallax sky behind it; LIGHT_HEADROOM lets fire
 # and lava lift cells above their own colour, which only survives the multiply on an HDR canvas: the
@@ -59,6 +62,11 @@ var player: ChChariotRuntime = null  # side 0
 var enemy: ChChariotRuntime = null  # side 1
 var ai: ChEnemyAI = null  # the enemy's drive decision
 var enemy_perch := Rect2i()  # arena-defined 2D perch bounds that keep side 1 from driving off a ledge
+# Seconds with no HP lost or gained on either side before a perched enemy gives up its ledge: a perch
+# is a vantage, not a place to wait out the lava against a build that cannot reach it.
+const PERCH_PATIENCE := 10.0
+var _last_exchange := 0.0  # fight time of the last tick either side's HP changed
+var _hp_seen := -1  # both sides' HP summed at the last tick, to spot that change
 var camera: Camera2D = null
 var pcam: PhantomCamera2D = null  # the live shot: the host under $Camera drives it from here
 var hud: ChBattleHud = null  # the HUD itself, a Control under the $HUD CanvasLayer
@@ -367,6 +375,10 @@ func _step(delta: float) -> void:
 	if presses[0] and fired[0] == 0 and player.chassis_visual != null \
 			and is_instance_valid(player.chassis_visual):
 		Feedback.play(&"nudge", player.chassis_visual)
+	var hp_now := player.hp + enemy.hp
+	if hp_now != _hp_seen:
+		_hp_seen = hp_now
+		_last_exchange = ctx.time
 	_show_ready()
 	if status_fx != null:
 		status_fx.tick(delta, ctx.chariots)
@@ -392,6 +404,7 @@ func _show_ready() -> void:
 	# The builder does not flip a Visual for a flipped slot (the art is mirrored by its anchor
 	# only), so the outline, which is the same shape, needs no flip either.
 	var pulse := 0.75 + 0.25 * sin(TAU * READY_PULSE_HZ * ctx.time)
+	var foe := hull_box(enemy)
 	for chariot in [player, enemy]:
 		for part in chariot.parts:
 			if part.outline == null or not is_instance_valid(part.outline):
@@ -399,8 +412,12 @@ func _show_ready() -> void:
 			var ready: bool = part.is_ready() \
 				or (part.can_run() and chariot.energy.value >= part.def.energy_per_second * (1.0 / 60.0))
 			part.outline.visible = ready
-			if ready:
-				part.outline.modulate = Color(READY_GLOW.r * pulse, READY_GLOW.g * pulse, READY_GLOW.b * pulse, 1.0)
+			if not ready:
+				continue
+			var useful: bool = chariot != player or (ChEnemyAI.bears_on(part, foe.get_center(), foe.size * 0.5) \
+				and (part.can_run() or chariot.energy.value >= part.cost))
+			part.outline.modulate = Color(READY_GLOW.r * pulse, READY_GLOW.g * pulse, READY_GLOW.b * pulse, 1.0) \
+				if useful else IDLE_GLOW
 
 
 func ai_drive(side: int, style: StringName = &"") -> float:
@@ -414,24 +431,31 @@ func ai_drive(side: int, style: StringName = &"") -> float:
 	var closing := maxf(0.0, me.chassis.linear_velocity.x * signf(to - at))
 	var d := ai.decide(at, to, ai.reach(me, at, _half_width(me)), _half_width(me), _half_width(other),
 		style if style != &"" else me.style(), closing * ChEnemyAI.COAST_SECONDS)
-	if side == 1:
+	if side == 1 and not perch_given_up():
 		return ChEnemyAI.clamp_perch(d, me.chassis.global_position, other.chassis.global_position,
 			_half_width(me), enemy_perch)
 	return d
+
+
+func perch_given_up() -> bool:
+	# The stand-off breaker: PERCH_PATIENCE seconds with neither side's HP moving releases the perch.
+	return ctx != null and ctx.time - _last_exchange >= PERCH_PATIENCE
 
 
 func ai_press(side: int) -> bool:
 	# ChEnemyAI's press decision for either side, toward the other chariot (see ai_drive).
 	var me := player if side == 0 else enemy
 	var other := enemy if side == 0 else player
-	return ChEnemyAI.should_press(me, other.chassis.global_position.x, _half_width(other))
+	var box := hull_box(other)
+	return ChEnemyAI.should_press(me, box.get_center().x, box.size.x * 0.5, box.get_center().y, box.size.y * 0.5)
 
 
 func ai_hold(side: int) -> bool:
 	# ChEnemyAI's hold decision for either side, toward the other chariot (see ai_drive).
 	var me := player if side == 0 else enemy
 	var other := enemy if side == 0 else player
-	return ChEnemyAI.should_hold(me, other.chassis.global_position.x, _half_width(other))
+	var box := hull_box(other)
+	return ChEnemyAI.should_hold(me, box.get_center().x, box.size.x * 0.5, box.get_center().y, box.size.y * 0.5)
 
 
 func _player_press() -> bool:
