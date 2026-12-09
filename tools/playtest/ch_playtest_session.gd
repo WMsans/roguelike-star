@@ -221,7 +221,7 @@ func state_text() -> String:
 	if over:
 		lines.append("RUN OVER: %s after %d fight(s)" % [outcome, save.fights.size()])
 	var i := run.fight_index
-	lines.append("fight %d/10 (%s)%s   gold %d" % [i + 1, run.kind(i),
+	lines.append("fight %d/10 (%s)%s   gold %d" % [i + 1, ChRun.tier(i),
 		"  modifier: " + run.rules(i).banner_text() if run.rules(i).banner_text() != "" else "", run.gold])
 	var arena := run.arena(i)
 	if arena != null:

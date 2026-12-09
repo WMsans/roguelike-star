@@ -14,6 +14,7 @@ const BACKGROUND := Color("#101014")
 const COLORS := [Color("#4aa3ff"), Color("#ff5a4a")]  # player, enemy
 const BLAST := Color("#ffd23f")
 const WHO := ["you", "enemy"]
+const WHOSE := ["your", "the enemy's"]
 
 
 class Recorder:
@@ -61,13 +62,13 @@ class Recorder:
 			return
 		var dmg := int(e.data.get("hp_damage", 0))
 		if dmg >= BIG_HIT * ctx.chariots[side].max_hp and e.source is ChPartRuntime:
-			_note("%s's %s hit %s for %d" % [WHO[e.side], e.source.def.id, WHO[side], dmg])
+			_note("%s %s hit %s for %d" % [WHOSE[e.side], e.source.def.id, WHO[side], dmg])
 
 	func _on_lost(e: ChEvent) -> void:
 		# HP_LOST: side = the chariot that paid, source = the attacking part or null (burn, blast, lava).
 		var by := String(e.data.get("cause", "?"))
 		if e.source is ChPartRuntime:
-			by = "%s's %s" % [WHO[e.source.side], e.source.def.id]
+			by = "%s %s" % [WHOSE[e.source.side], e.source.def.id]
 		last_loss[e.side] = {"by": by}
 
 
