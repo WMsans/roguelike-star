@@ -8,3 +8,6 @@
 
 .superpowers/
 .claude/worktrees/
+
+# AI playtest runs (tools/playtest)
+/playtest/
