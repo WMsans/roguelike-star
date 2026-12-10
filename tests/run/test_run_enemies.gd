@@ -172,3 +172,16 @@ func _pairs(a: Array, b: Array) -> Array:
 		for y in b:
 			out.append([x, y])
 	return out
+
+
+# runs-1208-r2: late runs coasted. The enemy's hits ramp from fight 6 and a powder seam's reach from
+# fight 1; the early fights stay as they were.
+func test_late_fights_hit_harder_and_powder_reaches_further() -> void:
+	var run := _run(7)
+	for i in ChRun.LATE_FROM:
+		assert_near(run.rules(i).enemy_damage, 1.0, 0.001, "fight %d hits as before" % (i + 1))
+	assert_near(run.rules(ChRun.LATE_FROM).enemy_damage, 1.0 + ChRun.LATE_DAMAGE, 0.001, "fight 6 starts the ramp")
+	assert_near(run.rules(ChRun.LAST_INDEX).enemy_damage, 1.5, 0.001, "the boss hits half again as hard")
+	assert_eq(run.rules(0).powder_radius, ChRun.POWDER_RADIUS[0], "fight 1's powder reach")
+	assert_eq(run.rules(ChRun.LAST_INDEX).powder_radius, ChRun.POWDER_RADIUS[1], "the boss's")
+	_complete()

@@ -265,6 +265,35 @@ func state_text() -> String:
 	lines.append("CHARIOT: %s  HP %d, energy cap %d, regen %.2f/s, %d slots, %d free mount(s)" % [body.id,
 		body.hp + run.hp_bonus, body.energy_cap, body.energy_regen, body.slots.size(), free_mounts()])
 	lines.append("  " + _energy_line(body))
+	# What a player sees in the garage and an agent can't: a wheel mount without a wheel leaves the
+	# hull resting on whatever sits there, and the chariot may not drive at all.
+	var bare := PackedStringArray()
+	for s in body.wheel_slots():
+		var def := catalog.part(run.layout.get_node([s]).part_id) if run.layout.slots.has(s) else null
+		if def == null or not def.is_wheel():
+			bare.append(str(s))
+	if not bare.is_empty():
+		lines.append("  WARNING: wheel mount(s) %s hold no wheel: the hull may rest on that part and not drive" % ", ".join(bare))
+	# A part hanging lower than every wheel's bottom drags on flat ground and can beach the hull.
+	var wheel_bottom := -INF
+	var low: Array = []  # [path text, part bottom]
+	for path in run.layout.all_paths():
+		var steps: Array[int] = []
+		steps.assign(path)
+		var def := catalog.part(run.layout.get_node(steps).part_id)
+		if def == null:
+			continue
+		var bottom := run.layout.cells_of(steps, catalog).y + 0.5 * def.size.y
+		if def.is_wheel():
+			wheel_bottom = maxf(wheel_bottom, bottom)
+		else:
+			low.append([str(path).replace(" ", "") + " " + def.id, bottom])
+	var hanging := PackedStringArray()
+	for item in low:
+		if is_finite(wheel_bottom) and item[1] >= wheel_bottom:
+			hanging.append(item[0])
+	if not hanging.is_empty():
+		lines.append("  WARNING: %s reach(es) as low as the wheels: on flat ground the hull may rest on it and not drive" % ", ".join(hanging))
 	lines.append("  positions are body cells from the hull centre: +x forward (toward the enemy), -y up")
 	for path in _sorted_paths():
 		var steps: Array[int] = []

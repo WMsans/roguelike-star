@@ -80,6 +80,10 @@ func apply(ctx: ChBattleContext, blasts: Array) -> void:
 			# Recorded after the step, so the disc hands the owner to a chain inside the stepped
 			# radius rather than only inside the material's own.
 			_record(ctx, centre, radius, owner)
+		if size == &"small":
+			# A grain's reach is the fight's (ChRun.POWDER_RADIUS): the engine digs its own crater, but the
+			# hurt and the shove reach further, so a seam is worth baiting someone over.
+			radius = maxi(radius, ctx.rules.powder_radius)
 		# ponytail: a stepped-up material blast digs the engine's own crater, not the bigger size's;
 		# upgrade if an owned blast's dig ever has to grow after the world already ran it.
 		_emit(ctx, owner, blast.position, size, radius, blast.dig, blast.material, null)

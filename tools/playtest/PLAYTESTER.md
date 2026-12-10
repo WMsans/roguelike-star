@@ -85,7 +85,14 @@ Once a rule is picked it stays picked for at least 0.25 s (a reaction time), so 
 doesn't flip rules every tick.
 
 An enemy on a perch stays on it while you are below, but if 10 s pass with no HP lost on either side it
-gives the ledge up and comes down.
+gives the ledge up and comes down. The same quiet spell makes any enemy holding off at range drive in.
+
+Ramming: while the hulls touch and one side drives into the other, which isn't driving back, the
+rammer's hull can't tip further and the rammed one's near edge is lifted, so it can go over. Standing
+still against a charge risks the flip; driving back into it makes it an even shove.
+
+`state` warns when a wheel mount holds no wheel or a part reaches as low as the wheels: on flat ground
+such a hull can rest on that part and not drive at all.
 
 Use the terrain: wait for an enemy to come off its perch, bait it over a TNT crate, retreat up a
 ramp before the lava, hold fire until a big volley is affordable. Try different plans across

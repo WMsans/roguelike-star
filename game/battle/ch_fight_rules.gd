@@ -15,6 +15,8 @@ var fire_mult := 1.0  # what the player's fire-tagged hits and the enemy's burn 
 var lava_tick := ChBattle.LAVA_TICK  # the tick the lava sea starts to rise on
 var tick_limit := ChBattle.FIGHT_TICKS  # the ticks this fight may run before it is a draw
 var chain_pass := 1.0  # the share of the deliveries to the player's listeners that go through
+var enemy_damage := 1.0  # what the enemy's hits are worth: ChRun ramps it over the late fights
+var powder_radius := 0  # cells a terrain gunpowder blast hurts and pushes out to; 0 keeps the material's
 
 
 static func of(modifier: StringName, boss: bool) -> ChFightRules:

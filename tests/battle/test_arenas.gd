@@ -228,3 +228,21 @@ func test_starter_cutter_traverses_ground_route() -> void:
 				arena_id, progress, player_x, gap])
 		battle.free()
 	_complete()
+
+
+# runs-1208-r2: The Ice Dam's floor was an ice skin, and ice gives every wheel on it Freeze, which locks
+# the motor: neither chariot could drive and 17 fights there waited 75 s for the lava. Ice is a trap a
+# fight makes (Freeze turns water into ice), not the ground a spawn stands on.
+func test_no_spawn_stands_on_a_freezing_floor() -> void:
+	for def: ChArenaDef in ChArenaDef.load_all().values():
+		var img := Image.load_from_file(ProjectSettings.globalize_path(def.blueprint_path))
+		for spawn: Vector2i in [def.spawn_left, def.spawn_right]:
+			var frozen := 0  # columns within 40 cells of the spawn whose surface freezes a wheel
+			for x in range(maxi(0, spawn.x - 40), mini(img.get_width(), spawn.x + 41)):
+				for y in range(spawn.y, img.get_height()):
+					var mat := ChArenaPalette.material_for(img.get_pixel(x, y))
+					if mat != &"":
+						frozen += 1 if mat == &"ice" or mat == &"frost" else 0
+						break
+			assert_eq(frozen, 0, "%s: columns of ice/frost floor near spawn x=%d" % [def.id, spawn.x])
+	_complete()
