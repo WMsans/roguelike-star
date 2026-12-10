@@ -556,6 +556,8 @@ func deal_hit(source: ChPartRuntime, target_body: Object, damage: int, extra := 
 	# damage, so a passive that stacks on the hit — the Mace's Shatter — multiplies it like any other hit,
 	# and only the player's fire counts: the enemy's own fire is not handicapped.
 	var multiplier := rules.fire_mult if _player_fire(source) else 1.0
+	if source.side == 1:
+		multiplier *= rules.enemy_damage  # the late fights' ramp (ChRun.LATE_DAMAGE)
 	var hit := {
 		"source": source,
 		"target_part": target_part,

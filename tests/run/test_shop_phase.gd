@@ -516,3 +516,18 @@ func test_the_shop_never_sells_an_enemy_hull() -> void:
 	ids.sort_custom(func(a, b): return String(a) < String(b))
 	assert_eq(ids, [&"corsair", &"cutter", &"dozer"], "the three stock bodies")
 	_complete()
+
+
+# runs-1208: a reroll handed back the same three cards reordered. It now leaves the shown row out while
+# the theme has three others.
+func test_reroll_shows_a_new_row() -> void:
+	for run_seed in 10:
+		var phase := _shop_phase(run_seed)
+		var shown: Array = []
+		for item in phase.items:
+			shown.append(item["id"])
+		phase.run.gold += ChPrices.REROLL
+		assert_true(phase.reroll(), "seed %d rerolls" % run_seed)
+		for item in phase.items:
+			assert_true(not shown.has(item["id"]), "seed %d: %s was on the row it replaced" % [run_seed, item["id"]])
+	_complete()

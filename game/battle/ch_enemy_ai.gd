@@ -110,7 +110,37 @@ static func clamp_perch(drive: float, self_pos: Vector2, target_pos: Vector2,
 # (try_pay skips what it cannot afford), above it the wait costs more than the shots it saves.
 const PRESS_SHARE := 0.6
 
-static func should_press(chariot: ChChariotRuntime, target_x: float, target_half: float) -> bool:
+# Cells across a weapon's line a target may sit and still count as in its path: parts stick out of a
+# hull (wheels, plates, guns on top), and a swing's box is as tall as the part.
+const ACROSS_SLACK := 4.0
+
+
+static func bears_on(part: ChPartRuntime, target: Vector2, half: Vector2) -> bool:
+	# Whether `part` brings its weapon to bear on a target centred at `target` with half-extents `half`.
+	# Measured on the part's own facing, so a tilted or upside-down hull's weapons aim where they
+	# really point, and a target on a ledge above the line is out of a straight weapon's reach. A NAN
+	# target.y reads the horizontal gap only (the pure rule the unit tests pin).
+	# `along` counts from the part's front edge, so a target centre behind that edge is negative.
+	var facing := part.facing()
+	var length := float(maxi(1, part.def.size.x))
+	var edge := part.center_world() + facing * (0.5 * length)
+	var flat := is_nan(target.y)
+	var to := target - edge
+	var along := to.x * facing.x if flat else to.dot(facing)
+	var across := 0.0 if flat else absf(to.dot(Vector2(-facing.y, facing.x)))
+	if part.def.reach > 0.0:
+		# The swing's own box (ChBehaviour._reach_box): the part's length plus its reach. A target
+		# pressed up against a long blade is inside the box even though its centre is short of the tip;
+		# measuring from the tip alone left a Chainsaw in contact never swinging (runs-1208: brawl lost
+		# fights where kite won, the saw landing 1 hit to the enemy drill's 22).
+		return along >= -(length + half.x) and along <= part.def.reach + half.x \
+			and across <= half.y + 0.5 * part.def.size.y + ACROSS_SLACK
+	# A shot leaves the nose: the target has to reach past it, within a 45 degree cone of its line.
+	return along >= -half.x and across <= maxf(along, 0.0) + half.y
+
+
+static func should_press(chariot: ChChariotRuntime, target_x: float, target_half: float,
+		target_y := NAN, target_half_h := 0.0) -> bool:
 	# Press when a ready part has the target in reach and the pool holds PRESS_SHARE of the ready
 	# volley's cost, or when the pool is at cap (regen is wasted above it, so waiting buys nothing).
 	# A press with nothing ready is a dud, so no ready part never presses, whatever the pool holds.
@@ -126,15 +156,9 @@ static func should_press(chariot: ChChariotRuntime, target_x: float, target_half
 			continue
 		any_ready = true
 		cost += part.cost
-		var range_cells := part.def.reach
-		# Measure from the part's edge (anchor + facing x half its length) and count only targets
-		# on the facing side, as ChBehaviour._reach_box does.
-		var edge := part.center_world() + part.facing() * (0.5 * part.def.size.x)
-		var along := (target_x - edge.x) * part.facing().x
-		if range_cells > 0.0:
-			in_reach = in_reach or (along >= 0.0 and along <= range_cells + target_half)
-		else:
-			in_reach = in_reach or along >= 0.0
+		# Measured from the part's edge (anchor + facing x half its length), only on the facing side,
+		# as ChBehaviour._reach_box does.
+		in_reach = in_reach or bears_on(part, Vector2(target_x, target_y), Vector2(target_half, target_half_h))
 	if not any_ready:  # not the cost: a volley can be free (Juggernaut)
 		return false
 	var pool := chariot.energy
@@ -145,7 +169,8 @@ static func should_press(chariot: ChChariotRuntime, target_x: float, target_half
 # rate is enough for the hold to keep paying rather than start and starve.
 const HOLD_SHARE := 0.5
 
-static func should_hold(chariot: ChChariotRuntime, target_x: float, target_half: float) -> bool:
+static func should_hold(chariot: ChChariotRuntime, target_x: float, target_half: float,
+		target_y := NAN, target_half_h := 0.0) -> bool:
 	# Hold when a part the button would run has the target in reach and the pool holds HOLD_SHARE of
 	# the drain the hold commits to. Reach is measured from the part's own position, as should_press
 	# measures it, so the attacker's half-width is already covered. The drain is every can_run() part,
@@ -156,9 +181,7 @@ static func should_hold(chariot: ChChariotRuntime, target_x: float, target_half:
 	for part in chariot.parts:
 		if not part.can_run():
 			continue
-		var edge := part.center_world() + part.facing() * (0.5 * part.def.size.x)
-		var along := (target_x - edge.x) * part.facing().x
-		if along >= 0.0 and along <= part.def.reach + target_half:
+		if bears_on(part, Vector2(target_x, target_y), Vector2(target_half, target_half_h)):
 			in_reach = true
 		per_second += part.rate
 	return in_reach and chariot.energy.value >= HOLD_SHARE * per_second

@@ -12,6 +12,14 @@ const LAST_INDEX := 9  # a run is 10 fights, 0-based, and the last one is the bo
 const ELITE_INDEXES := [2, 5, 8]
 const WEAK_FIGHTS := 2  # the first fights, against the weak tier
 const MODIFIERS := [&"fire_halved", &"time_limit", &"chains_weak"]
+# The late fights hit harder: from LATE_FROM on the enemy's hits gain LATE_DAMAGE a fight (x1.1 at
+# fight 6, x1.5 at the boss). runs-1208-r2: 19 of 48 wins in fights 6-10 kept 90% HP and 18 of 22
+# late runs ended with 20+ gold on a full chariot, never needing to sell and rebuild.
+const LATE_FROM := 5
+const LATE_DAMAGE := 0.1
+# Gunpowder's blast reach by fight: 8 cells at fight 1 to 14 at the boss. At the material's own 5 a
+# seam under a chariot cost it single digits (runs-1208-r2: 39 HP to players in 344 fights).
+const POWDER_RADIUS := [8, 14]
 const STAT_INVENTORY_CAPACITY := &"inventory_capacity"  # ChRun.run_stat's stats
 const STAT_REROLL_PRICE := &"reroll_price"  # the Trade-In Coupon (U67) drops it to 0 once a shop
 # The run's Bench Warmer (R30) id: owning one, mounted or carried, puts the inventory's passives in
@@ -182,7 +190,10 @@ func kind(index: int) -> StringName:
 func rules(index: int) -> ChFightRules:
 	# What this fight runs under: the modifier it drew (none for a normal fight) and whether the boss's
 	# stronger numbers apply. ChBattle.start takes the result as its fifth argument.
-	return ChFightRules.of(modifiers.get(index, &""), kind(index) == &"boss")
+	var rules := ChFightRules.of(modifiers.get(index, &""), kind(index) == &"boss")
+	rules.enemy_damage = 1.0 + LATE_DAMAGE * maxi(0, index - LATE_FROM + 1)
+	rules.powder_radius = roundi(lerpf(POWDER_RADIUS[0], POWDER_RADIUS[1], index / float(LAST_INDEX)))
+	return rules
 
 
 func reward(index: int) -> int:

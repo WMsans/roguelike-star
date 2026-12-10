@@ -62,3 +62,56 @@ func test_perched_brawler_holds_ledge_in_live_battle() -> void:
 		"brawler enemy (%s) held perch x >= %d" % [battle.enemy.chassis.global_position, arena.enemy_perch.position.x])
 	battle.free()
 	_complete()
+
+
+# runs-1208: a perched enemy no weapon could reach sat out 40-70 s of flat HP bars until the lava. Ten
+# seconds with neither side's HP moving releases the perch.
+func test_perch_given_up_after_a_quiet_spell() -> void:
+	var battle := ChBattle.new()
+	assert_true(not battle.perch_given_up(), "no fight, no release")
+	battle.ctx = ChBattleContext.new()
+	battle.ctx.time = ChBattle.PERCH_PATIENCE - 0.1
+	assert_true(not battle.perch_given_up(), "inside the patience it holds")
+	battle.ctx.time = ChBattle.PERCH_PATIENCE
+	assert_true(battle.perch_given_up(), "a quiet spell that long gives the ledge up")
+	battle.free()
+	_complete()
+
+
+func _rig(x: float) -> ChChariotRuntime:
+	var c := ChChariotRuntime.new()
+	c.body_def = ChBodyDef.new()
+	c.body_def.size = Vector2i(30, 10)
+	c.chassis = _track(PixelRigidBody.new())
+	c.chassis.position = Vector2(x, 100)
+	return c
+
+
+# runs-1208-r2: an enemy holding at a range it could not shoot from waited out the lava. The same quiet
+# spell that gives up a perch makes it close in.
+func test_quiet_spell_makes_the_enemy_close_in() -> void:
+	var battle := ChBattle.new()
+	battle.ai = ChEnemyAI.new()
+	battle.player = _rig(100)
+	battle.enemy = _rig(400)  # no weapon: its reach is INF, so on its own it holds still
+	battle.ctx = ChBattleContext.new()
+	battle.ctx.time = ChBattle.PERCH_PATIENCE - 0.1
+	assert_eq(battle.ai_drive(1), 0.0, "inside the patience it holds")
+	battle.ctx.time = ChBattle.PERCH_PATIENCE
+	assert_eq(battle.ai_drive(1), -1.0, "after a quiet spell it drives at the player")
+	assert_eq(battle.ai_drive(0, &"kite"), 0.0, "the player's own drive is not touched")
+	battle.free()
+	_complete()
+
+
+# runs-1208-r2: driving in flipped the driver. Only touching hulls with one side driving in make a ram.
+func test_rammer_is_the_one_driving_in() -> void:
+	var left := _rig(100)
+	var right := _rig(131)  # 30-wide hulls, 1 cell apart: touching
+	assert_eq(ChBattle.rammer(left, right, [1.0, 0.0] as Array[float]), 0, "left drives into a still right")
+	assert_eq(ChBattle.rammer(left, right, [0.0, -1.0] as Array[float]), 1, "right drives into a still left")
+	assert_eq(ChBattle.rammer(left, right, [1.0, -1.0] as Array[float]), -1, "both push: nobody is helped")
+	assert_eq(ChBattle.rammer(left, right, [-1.0, 0.0] as Array[float]), -1, "backing off is no ram")
+	right.chassis.position = Vector2(200, 100)
+	assert_eq(ChBattle.rammer(left, right, [1.0, 0.0] as Array[float]), -1, "apart, nobody rams")
+	_complete()

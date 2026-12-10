@@ -49,7 +49,7 @@ func test_ai_approaches_then_holds() -> void:
 	var parts: Array[ChPartRuntime] = [pick, laser]
 	var rig := ChChariotRuntime.new()
 	rig.parts = parts
-	assert_near(ai.reach(rig), 24.0, 0.001, "the shortest reach the Dozer can bring to bear is the Ice Pick's 24")
+	assert_near(ai.reach(rig), pick.def.reach, 0.001, "the shortest reach the Dozer can bring to bear is the Ice Pick's")
 	# The Laser's 120 cells count while it is on cooldown too (Task 1's ruling: the special case
 	# goes away), so a lone Laser still gives the driver a range to close.
 	var ranged := ChChariotRuntime.new()
@@ -58,7 +58,7 @@ func test_ai_approaches_then_holds() -> void:
 	assert_near(ai.reach(ranged), 120.0, 0.001, "a Laser counts at its own 120 cells, ready or not")
 	assert_eq(ai.decide(60.0, 420.0, ai.reach(ranged)), 1.0, "so it closes in")
 	laser.cooldown_left = 0.0
-	assert_near(ai.reach(rig), 24.0, 0.001, "and the Ice Pick is still the shortest reach")
+	assert_near(ai.reach(rig), pick.def.reach, 0.001, "and the Ice Pick is still the shortest reach")
 	_complete()
 
 

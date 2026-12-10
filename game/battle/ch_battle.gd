@@ -44,6 +44,9 @@ const EXIT_PAN_Y := 140.0
 const EXIT_TIME := 0.45
 const READY_GLOW := Color(2.4, 2.0, 0.6)  # above 1 on purpose: the battle's hdr_2d lets an HDR modulate bloom
 const READY_PULSE_HZ := 2.0  # the glow breathes at this rate so it reads as live, not as paint
+# A ready part of the player's that a press would waste: the target is out of its line or reach, or the
+# pool cannot pay it. Dim and still, so "ready but pointless" never reads as "press now".
+const IDLE_GLOW := Color(0.55, 0.55, 0.6, 0.8)
 # The bright look. The world's light overlay multiplies the whole lit area, sky included, so a full
 # ambient is what stops it greying the pit and the parallax sky behind it; LIGHT_HEADROOM lets fire
 # and lava lift cells above their own colour, which only survives the multiply on an HDR canvas: the
@@ -59,6 +62,20 @@ var player: ChChariotRuntime = null  # side 0
 var enemy: ChChariotRuntime = null  # side 1
 var ai: ChEnemyAI = null  # the enemy's drive decision
 var enemy_perch := Rect2i()  # arena-defined 2D perch bounds that keep side 1 from driving off a ledge
+# Seconds with no HP lost or gained on either side before the enemy gives up its ledge and closes in:
+# a perch or a hold-off range is a vantage, not a place to wait out the lava.
+const PERCH_PATIENCE := 10.0
+# Ramming decides who tips (runs-1208-r2: driving in flipped the driver in 20% of fights, kiting in 2%,
+# so standing still beat closing). While the hulls touch and one side drives into the other, which
+# does not drive back, the rammer's tilt cannot grow and the rammed is rolled away from it. Pushing
+# back makes both rammers and neither is helped. A flip stays a flip: past RAM_STEADY nothing rights it.
+# Measured on 40 round-2 fights 1-6 driven by brawl: the driver flipped in 9 (was 17), the rammed enemy
+# in 13 (was 5), and brawl won 32 against kite 33 and hold 33 (was 25 / 33 / 35).
+const RAM_CONTACT := 2.0  # cells apart the hull boxes may be and still touch
+const RAM_STEADY := PI / 4.0  # the most tilt a rammer is held at
+const RAM_LIFT := 0.7  # of its weight the rammed chariot's near edge is lifted by
+var _last_exchange := 0.0  # fight time of the last tick either side's HP changed
+var _hp_seen := -1  # both sides' HP summed at the last tick, to spot that change
 var camera: Camera2D = null
 var pcam: PhantomCamera2D = null  # the live shot: the host under $Camera drives it from here
 var hud: ChBattleHud = null  # the HUD itself, a Control under the $HUD CanvasLayer
@@ -361,12 +378,17 @@ func _step(delta: float) -> void:
 	var holds: Array = [
 		holders[0].call(self, 0) if holders[0].is_valid() else _player_hold(),
 		holders[1].call(self, 1) if holders[1].is_valid() else ai_hold(1)]
+	_ram(drives, delta)
 	var fired := ctx.tick(delta, drives, presses, holds)
 	# A press that fired nothing is a dud: the hull flinches, so the button always answers. Feedback
 	# is visual only, so a hull without a visual (a fake rig, a freed body) just skips it.
 	if presses[0] and fired[0] == 0 and player.chassis_visual != null \
 			and is_instance_valid(player.chassis_visual):
 		Feedback.play(&"nudge", player.chassis_visual)
+	var hp_now := player.hp + enemy.hp
+	if hp_now != _hp_seen:
+		_hp_seen = hp_now
+		_last_exchange = ctx.time
 	_show_ready()
 	if status_fx != null:
 		status_fx.tick(delta, ctx.chariots)
@@ -392,15 +414,20 @@ func _show_ready() -> void:
 	# The builder does not flip a Visual for a flipped slot (the art is mirrored by its anchor
 	# only), so the outline, which is the same shape, needs no flip either.
 	var pulse := 0.75 + 0.25 * sin(TAU * READY_PULSE_HZ * ctx.time)
-	for chariot in [player, enemy]:
+	var foe := hull_box(enemy)
+	for chariot: ChChariotRuntime in [player, enemy]:
 		for part in chariot.parts:
 			if part.outline == null or not is_instance_valid(part.outline):
 				continue
 			var ready: bool = part.is_ready() \
 				or (part.can_run() and chariot.energy.value >= part.def.energy_per_second * (1.0 / 60.0))
 			part.outline.visible = ready
-			if ready:
-				part.outline.modulate = Color(READY_GLOW.r * pulse, READY_GLOW.g * pulse, READY_GLOW.b * pulse, 1.0)
+			if not ready:
+				continue
+			var useful: bool = chariot != player or (ChEnemyAI.bears_on(part, foe.get_center(), foe.size * 0.5) \
+				and (part.can_run() or chariot.energy.value >= part.cost))
+			part.outline.modulate = Color(READY_GLOW.r * pulse, READY_GLOW.g * pulse, READY_GLOW.b * pulse, 1.0) \
+				if useful else IDLE_GLOW
 
 
 func ai_drive(side: int, style: StringName = &"") -> float:
@@ -412,26 +439,73 @@ func ai_drive(side: int, style: StringName = &"") -> float:
 	var at := me.chassis.global_position.x
 	var to := other.chassis.global_position.x
 	var closing := maxf(0.0, me.chassis.linear_velocity.x * signf(to - at))
+	# A quiet spell (perch_given_up) also ends the enemy's hold-off: it closes in until HP moves, so a
+	# range it holds at but cannot shoot from is not a place to wait out the lava either.
+	var quiet := side == 1 and perch_given_up()
+	if style == &"":
+		style = &"brawler" if quiet else me.style()
 	var d := ai.decide(at, to, ai.reach(me, at, _half_width(me)), _half_width(me), _half_width(other),
-		style if style != &"" else me.style(), closing * ChEnemyAI.COAST_SECONDS)
-	if side == 1:
+		style, closing * ChEnemyAI.COAST_SECONDS)
+	if side == 1 and not quiet:
 		return ChEnemyAI.clamp_perch(d, me.chassis.global_position, other.chassis.global_position,
 			_half_width(me), enemy_perch)
 	return d
+
+
+func _ram(drives: Array[float], delta: float) -> void:
+	var side := rammer(player, enemy, drives)
+	for chariot: ChChariotRuntime in [player, enemy]:
+		# The rammer's hull is held at its tilt while it rams: wheel torque against a hull pitches it
+		# within a frame, faster than any per-tick correction. Released the moment the ram ends.
+		var tilt := wrapf(chariot.chassis.global_rotation, -PI, PI)
+		var lock: bool = chariot.side == side and absf(tilt) < RAM_STEADY
+		if chariot.chassis.lock_rotation != lock:  # the setter re-sends every body prop to Box2D
+			chariot.chassis.lock_rotation = lock
+	if side < 0:
+		return
+	var ram := player if side == 0 else enemy
+	var hit := enemy if side == 0 else player
+	# The rammed hull's near edge is lifted by a share of the whole chariot's weight: a hull pressed to
+	# the ground by its rammer ignores a spin, but tips over its far wheels when its near side comes up.
+	var box := hull_box(hit)
+	var near := box.position.x if ram.chassis.global_position.x < box.get_center().x else box.end.x
+	var weight := hit.chassis.get_mass()
+	for part in hit.parts:
+		if part.body is PixelRigidBody and is_instance_valid(part.body):
+			weight += part.body.get_mass()
+	hit.chassis.apply_impulse(Vector2(0.0, -weight * world.body_gravity * RAM_LIFT * delta), Vector2(near, box.get_center().y))
+
+
+static func rammer(a: ChChariotRuntime, b: ChChariotRuntime, drives: Array[float]) -> int:
+	# The side driving into the other while the hulls touch and the other does not drive back; -1 if none.
+	if not hull_box(a).grow(RAM_CONTACT).intersects(hull_box(b)):
+		return -1
+	var dx := b.chassis.global_position.x - a.chassis.global_position.x
+	var into := [drives[0] * dx > 0.0, drives[1] * -dx > 0.0]
+	if into[0] == into[1]:
+		return -1
+	return 0 if into[0] else 1
+
+
+func perch_given_up() -> bool:
+	# The stand-off breaker: PERCH_PATIENCE seconds with neither side's HP moving releases the perch.
+	return ctx != null and ctx.time - _last_exchange >= PERCH_PATIENCE
 
 
 func ai_press(side: int) -> bool:
 	# ChEnemyAI's press decision for either side, toward the other chariot (see ai_drive).
 	var me := player if side == 0 else enemy
 	var other := enemy if side == 0 else player
-	return ChEnemyAI.should_press(me, other.chassis.global_position.x, _half_width(other))
+	var box := hull_box(other)
+	return ChEnemyAI.should_press(me, box.get_center().x, box.size.x * 0.5, box.get_center().y, box.size.y * 0.5)
 
 
 func ai_hold(side: int) -> bool:
 	# ChEnemyAI's hold decision for either side, toward the other chariot (see ai_drive).
 	var me := player if side == 0 else enemy
 	var other := enemy if side == 0 else player
-	return ChEnemyAI.should_hold(me, other.chassis.global_position.x, _half_width(other))
+	var box := hull_box(other)
+	return ChEnemyAI.should_hold(me, box.get_center().x, box.size.x * 0.5, box.get_center().y, box.size.y * 0.5)
 
 
 func _player_press() -> bool:

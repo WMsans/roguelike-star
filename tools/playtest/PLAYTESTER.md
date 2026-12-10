@@ -70,13 +70,29 @@ changes nothing. The run is saved after every command; nothing can be undone.
   `enemy_hp_lt enemy_hp_gt`, `energy_lt energy_gt` as 0..1 · `x_lt x_gt y_lt y_gt` your position,
   `enemy_x_lt ... enemy_y_gt` its position (cells, y down) · booleans `on_perch`, `enemy_on_perch`,
   `above_enemy`, `lava` (the lava is rising), `flipped`.
-- **Drive**: `toward`, `away`, `hold`, `goto:<x>` (drive to x and stop), `approach` (close to your
-  weapons' reach and hold), `brawl` (push into contact), `kite` (keep at range), `ai` (your body's
-  own style).
-- **Fire**: `ai` (press when a ready part can reach and the pool can pay), `mash` (press and hold
+- **Drive**: `toward`, `away`, `hold` (don't move), `goto:<x>` (drive to x and stop), `approach`
+  (close until the enemy is at your shortest weapon's reach, counted from your hull's nose, then stop),
+  `brawl` (push into contact and keep pushing), `kite` (stay in a band from your shortest reach to
+  20 cells inside it: back off if closer, close in if further), `ai` (your body's own style). Reach is
+  horizontal only: on a ledge above you an enemy can be "in reach" for the drive and still above your
+  weapons' line.
+- **Fire**: `ai` (press when a ready part can reach the enemy, in its own line and height, and the pool
+  can pay), `mash` (press and hold
   every tick), `never`, `when_full` (only when energy ≥ 95%).
 - **Presets** instead of JSON: `ai approach brawl kite hold charge mash`.
 - Pass the plan inline (quote it) or save it as a `.json` file in your run directory and pass the path.
+Once a rule is picked it stays picked for at least 0.25 s (a reaction time), so a threshold you sit on
+doesn't flip rules every tick.
+
+An enemy on a perch stays on it while you are below, but if 10 s pass with no HP lost on either side it
+gives the ledge up and comes down. The same quiet spell makes any enemy holding off at range drive in.
+
+Ramming: while the hulls touch and one side drives into the other, which isn't driving back, the
+rammer's hull can't tip further and the rammed one's near edge is lifted, so it can go over. Standing
+still against a charge risks the flip; driving back into it makes it an even shove.
+
+`state` warns when a wheel mount holds no wheel or a part reaches as low as the wheels: on flat ground
+such a hull can rest on that part and not drive at all.
 
 Use the terrain: wait for an enemy to come off its perch, bait it over a TNT crate, retreat up a
 ramp before the lava, hold fire until a big volley is affordable. Try different plans across
@@ -85,13 +101,15 @@ fights so you learn whether tactics matter.
 ## After every fight: read the report
 
 The report gives the result, the HP curve, what each of your parts and the enemy's did (firings,
-hits, damage, seconds ready but unfired), the timeline (blasts, big hits, flips, plan rule
+hits, damage, seconds ready but unfired, and where that time went: `out of reach`, `can't pay`,
+`flipped`, `plan held fire`; for held parts like saws and beams, `in reach` is their contact time), the timeline (blasts, big hits, flips, plan rule
 switches, the killing blow), which landmarks were destroyed, and a **trace image**: view it (the
 pit as it ended, your path blue, the enemy red, a dot every 5 s, blasts as yellow rings).
 
 The **tactics check** replays the same fight with 4 stock plans (`brawl kite hold ai`). It doesn't
-count; it shows whether your plan mattered. If every plan gets the same result, the fight was
-decided by the builds alone; say so in your journal.
+count; it shows whether your plan mattered. Its last line says whether the drive
+mattered. If every plan gets the same result, the fight was decided by the builds alone; say so in
+your journal.
 
 ## Your journal (`<run_dir>/journal.md`)
 

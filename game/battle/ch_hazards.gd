@@ -6,9 +6,11 @@ class_name ChHazards extends RefCounted
 # their damage through deal_hit. An instance, because ownership (charges and recent discs) is state.
 
 # HP at the centre, linear to 0 at the radius. One 6x6 TNT crate goes off as about 3 blasts on
-# consecutive ticks, so a chariot over it pays about 900 HP in all.
+# consecutive ticks, so a chariot over it pays about 900 HP in all. A gunpowder grain is small but a
+# seam goes off as a chain of them: at 6 a 9-blast chain under a chariot cost it 13 HP (runs-1208), so
+# the arenas' powder seams were scenery; 20 makes a chain worth baiting someone over.
 const SIZES := {
-	&"small": {radius = 5, dig = 2, damage = 6, power = 150.0},
+	&"small": {radius = 5, dig = 2, damage = 20, power = 150.0},
 	&"medium": {radius = 8, dig = 4, damage = 60, power = 250.0},
 	&"large": {radius = 12, dig = 6, damage = 300, power = 400.0},
 }
@@ -78,6 +80,10 @@ func apply(ctx: ChBattleContext, blasts: Array) -> void:
 			# Recorded after the step, so the disc hands the owner to a chain inside the stepped
 			# radius rather than only inside the material's own.
 			_record(ctx, centre, radius, owner)
+		if size == &"small":
+			# A grain's reach is the fight's (ChRun.POWDER_RADIUS): the engine digs its own crater, but the
+			# hurt and the shove reach further, so a seam is worth baiting someone over.
+			radius = maxi(radius, ctx.rules.powder_radius)
 		# ponytail: a stepped-up material blast digs the engine's own crater, not the bigger size's;
 		# upgrade if an owned blast's dig ever has to grow after the world already ran it.
 		_emit(ctx, owner, blast.position, size, radius, blast.dig, blast.material, null)

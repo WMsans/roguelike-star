@@ -18,12 +18,16 @@ const DRIVES := ["toward", "away", "hold", "approach", "brawl", "kite", "ai"]  #
 const FIRES := ["ai", "mash", "never", "when_full"]
 const GOTO_SLACK := 3.0  # cells either side of a goto target that count as there
 const FULL := 0.95  # when_full's share of the pool
+# Seconds a picked rule stays picked before another may take over: a person's reaction time. Without it
+# a distance threshold the chariot sits on flipped the rule every tick (30+ switches in 22 s, runs-1208).
+const DWELL := 0.25
 
 var rules: Array[Dictionary] = []
 var rule_ticks := PackedInt32Array()  # ticks each rule was active; the last slot is "none matched"
 var switches: Array[Dictionary] = []  # {t, rule} each time the active rule changed
 var fight_rules: ChFightRules = null  # the fight's rules, for `lava`; set before bind
 var _last := -2
+var _since := 0.0  # fight time the current rule was picked
 var _tick_cache := -1  # the tick whose pick is cached, so drive, press and hold share one pick
 var _cached := -1
 
@@ -127,10 +131,14 @@ func pick(view: Dictionary) -> int:
 		if matches(rules[i].when, view):
 			at = i
 			break
+	var t := float(view.get("t", 0.0))
+	if at != _last and _last != -2 and t - _since < DWELL:
+		at = _last
 	rule_ticks[at if at >= 0 else rules.size()] += 1
 	if at != _last:
-		switches.append({"t": float(view.get("t", 0.0)), "rule": at})
+		switches.append({"t": t, "rule": at})
 		_last = at
+		_since = t
 	return at
 
 

@@ -184,3 +184,20 @@ func test_extensions_stay_under_the_load() -> void:
 			assert_true(load <= ChEnemyGenerator.LOAD, "%s %d/%d: %d cells" % [a.id, index, seed, load]))
 	assert_true(filled[0] > 0, "some extensions are still filled")
 	_complete()
+
+
+# runs-1208: the fight-1 Scrap Rat carried four blades against the starter's one chainsaw and won 13 of
+# 22. ATTACK_CAPS caps the weapons of the first fights' chariots.
+func test_early_fights_cap_weapons() -> void:
+	var all := ChEnemyArchetype.load_all()
+	for id in all:
+		for index in ChEnemyGenerator.ATTACK_CAPS.size():
+			for seed in range(1, SWEEP_SEEDS + 1):
+				var layout := _gen(all[id], index, seed)
+				var weapons := 0
+				for path in layout.all_paths():
+					if ChEnemyArchetype.is_attack(_cat().part(layout.get_node(_typed_path(path)).part_id)):
+						weapons += 1
+				assert_true(weapons <= ChEnemyGenerator.ATTACK_CAPS[index],
+					"%s fight %d seed %d carries %d weapons" % [id, index, seed, weapons])
+	_complete()

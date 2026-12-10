@@ -135,8 +135,8 @@ func test_zero_damage_rim_pushes_but_costs_nothing() -> void:
 	f.world.step(1)
 	var box := ChBattle.hull_box(c)
 	var before := c.chassis.linear_velocity
-	# gunpowder (6 HP), 47-48 cells out of a radius 50: roundi(6 * 0.05) is 0
-	ctx.hazards.apply(ctx, [_blast(Vector2(ceilf(box.end.x) + 47, box.get_center().y), 50, &"gunpowder")])
+	# gunpowder (20 HP), 49-50 cells out of a radius 50: roundi(20 * 0.02) is 0
+	ctx.hazards.apply(ctx, [_blast(Vector2(ceilf(box.end.x) + 49, box.get_center().y), 50, &"gunpowder")])
 	await Engine.get_main_loop().process_frame
 	f.world.step(1)
 	assert_eq(c.hp, HP)
@@ -167,4 +167,19 @@ func test_medium_blast_for_flammable_gas() -> void:
 	var c: ChChariotRuntime = ctx.chariots[0]
 	ctx.hazards.apply(ctx, [_blast(c.chassis.global_position, 8, &"flammable_gas")])
 	assert_eq(c.hp, HP - ChHazards.SIZES[&"medium"].damage)
+	_complete()
+
+# runs-1208-r2: at the material's own radius 5 a seam cost players 39 HP in 344 fights. The fight's
+# rules widen a grain's reach (ChRun.POWDER_RADIUS); TNT keeps its own.
+func test_fight_widens_a_grain_of_powder() -> void:
+	var f := await _fight()
+	var ctx: ChBattleContext = f.ctx
+	var c: ChChariotRuntime = ctx.chariots[0]
+	var box := ChBattle.hull_box(c)
+	var at := Vector2(box.position.x - 6.0, box.get_center().y)
+	ctx.hazards.apply(ctx, [_blast(at, 5, &"gunpowder")])
+	assert_eq(c.hp, HP, "6 cells out is past the material's own 5")
+	ctx.rules.powder_radius = 12
+	ctx.hazards.apply(ctx, [_blast(at, 5, &"gunpowder")])
+	assert_eq(c.hp, HP - roundi(ChHazards.SIZES[&"small"]["damage"] * 0.5), "half way out of the fight's 12")
 	_complete()
